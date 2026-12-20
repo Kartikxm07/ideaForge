@@ -57,8 +57,8 @@ def extract_pdf(raw: bytes) -> tuple[str, int]:
         raise ValueError("PDF text could not be extracted; paste the contract text instead") from exc
     if not parts:
         raise ValueError(
-            "No selectable text was found in this PDF and OCR is unavailable. "
-            "Paste the contract text instead, or install the OCR extra: pip install -e .[ocr]."
+            "No selectable text was found and local OCR did not return text. The EasyOCR package is not enough without its English model weights. "
+            "Install the OCR extra (pip install -e .[ocr]) and allow EasyOCR to download its first-run models, or install Tesseract; otherwise provide a text-readable PDF or TXT file."
         )
     return "\n".join(parts), pages
 
@@ -111,9 +111,7 @@ def ocr_image(raw: bytes, filename: str = "image") -> str:
 
     if not text.strip():
         raise ValueError(
-            "No text could be extracted from this image. "
-            "Make sure easyocr is installed (pip install easyocr) "
-            "or install Tesseract and pytesseract."
+            "No text could be extracted from this image. EasyOCR must have its English model weights available locally; allow its first-run model download, or install Tesseract and pytesseract."
         )
     return text.strip()
 

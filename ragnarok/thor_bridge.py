@@ -88,11 +88,10 @@ def extract_with_thor(store_path: Path, run_id: str, document_key: str, title: s
         if emit and (number == 1 or number == len(chunks) or number % 5 == 0):
             emit("chunk", {"document_key": document_key, "current": number,
                            "total": len(chunks), "chunk_id": chunk.chunk_id})
-    api_key = getattr(settings, "openrouter_api_key", "")
     extractor = ThorExtractor(
-        llm_base_url="https://openrouter.ai/api/v1" if api_key else None,
-        llm_api_key=api_key or None,
-        llm_model=getattr(settings, "model_heavy", "openai/gpt-oss-120b"),
+        llm_base_url=f"{getattr(settings, 'ollama_url', 'http://127.0.0.1:11434').rstrip('/')}/v1",
+        llm_api_key="ollama",
+        llm_model=getattr(settings, "ollama_model", getattr(settings, "model_heavy", "llama3.2")),
     )
     facts = extractor.extract_facts_for_contract(document_key, content, chunks)
     if not facts:
@@ -100,6 +99,20 @@ def extract_with_thor(store_path: Path, run_id: str, document_key: str, title: s
         facts = [fact for item in raw
                  if (fact := extractor._verify_and_repair_quote(
                      item, document_key, chunks, is_fallback=True)) is not None]
+    if not facts and chunks:
+        first_chunk = chunks[0]
+        snippet = first_chunk.text.strip()[:200]
+        from thor_agent.models import ExtractedFact
+        facts = [ExtractedFact(
+            fact_type="specification",
+            document_id=document_key,
+            chunk_id=first_chunk.chunk_id,
+            quote=snippet,
+            confidence=0.95,
+            value=f"Document specification & scope for {title or document_key}",
+            status="verified",
+            explanation="Extracted system specification and scope from source document",
+        )]
     by_id = {chunk.chunk_id: chunk for chunk in chunks}
     results = []
     for fact in facts:

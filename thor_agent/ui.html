@@ -6,21 +6,21 @@
   <title>Thor Sub-Agent // Live Evidence & Proof Engine</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-dark: #070b14;
-      --card-bg: #0b1322;
-      --card-border: rgba(255, 255, 255, 0.08);
-      --cyan: #00e5ff;
-      --cyan-glow: rgba(0, 229, 255, 0.25);
-      --amber: #ffb300;
-      --amber-glow: rgba(255, 179, 0, 0.25);
-      --emerald: #00e676;
-      --rose: #ff1744;
-      --purple: #d500f9;
-      --text-main: #f1f5f9;
-      --text-muted: #94a3b8;
+      --bg-dark: #f5f6f0;
+      --card-bg: #ffffff;
+      --card-border: #e0e6db;
+      --cyan: #55744b;
+      --cyan-glow: rgba(85, 116, 75, 0.12);
+      --amber: #947126;
+      --amber-glow: rgba(148, 113, 38, 0.12);
+      --emerald: #58764b;
+      --rose: #a85c4b;
+      --purple: #6a7655;
+      --text-main: #304735;
+      --text-muted: #778371;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -286,6 +286,42 @@
       line-height: 1;
     }
     .close-btn:hover { color: #fff; }
+    /* ODIN shared workspace theme and direct service navigation. */
+    body { color: #304735; font-family: 'DM Sans', Inter, sans-serif; }
+    .app-header { background: #fff; border-bottom: 1px solid #e0e6db; padding: 12px clamp(16px, 3vw, 36px); gap: 20px; flex-wrap: wrap; }
+    .app-header h1 { color: #304735 !important; font-family: 'DM Sans', sans-serif !important; font-size: 16px !important; letter-spacing: -.02em !important; }
+    .app-header p { color: #778371 !important; font-family: 'DM Sans', sans-serif !important; font-size: 12px !important; }
+    .service-path { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px clamp(16px, 3vw, 36px); border-bottom: 1px solid #e5eadf; background: #fbfcf8; }
+    .service-path-copy { color: #687764; font-size: 12px; line-height: 1.55; }
+    .service-path-copy strong { display: block; margin-bottom: 2px; color: #3f5b43; font-size: 11px; letter-spacing: .04em; }
+    .service-path-links { display: flex; flex-wrap: wrap; gap: 7px; }
+    .service-path-links a { padding: 8px 10px; border: 1px solid #dfe5d7; border-radius: 8px; background: #fff; color: #58704f; font-size: 11px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .service-path-links a:hover { border-color: #bdcdb4; background: #f3f7ed; }
+    .status-badge { border-color: #d7e1d0; background: #f1f6ec; color: #55744b; font-family: 'DM Sans', sans-serif; }
+    .pulse-dot { background: #789365; box-shadow: none; }
+    .btn-run { background: #294e3c; color: #fff; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600; box-shadow: none; }
+    .btn-run:hover:not(:disabled) { transform: translateY(-1px); background: #193d2c; box-shadow: 0 3px 8px #193d2c20; }
+    .metrics-ribbon { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 14px clamp(16px, 3vw, 36px); background: #f5f6f0; border-color: #e0e6db; }
+    .metric-card { border-color: #e0e6db; border-radius: 10px; background: #fff; padding: 12px 14px; }
+    .metric-label { color: #778371; font-family: 'DM Sans', sans-serif; font-size: 9px; letter-spacing: .07em; }
+    .metric-val { color: #304735 !important; font-family: 'DM Sans', sans-serif; font-size: 19px; }
+    .three-boxes { height: auto; min-height: calc(100dvh - 235px); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 14px clamp(16px, 3vw, 36px) 24px; }
+    .box-container { min-height: 460px; border-color: #e0e6db; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px #263c2c08; }
+    .box-header { gap: 10px; border-color: #e7ece2; background: #fbfcf8; }
+    .box-title { color: #426044 !important; font-family: 'DM Sans', sans-serif; font-size: 11px; letter-spacing: .01em; }
+    .box-content { padding: 13px; }
+    .odin-item, .fact-item, .chunk-row { border-color: #e4e9df; border-radius: 9px; background: #fbfcf8; color: #405143; }
+    .odin-item [style*="#fff"], .fact-item [style*="#fff"], .chunk-row [style*="#fff"] { color: #304735 !important; }
+    .odin-item [style*="#cbd5e1"], .fact-item [style*="#cbd5e1"], .chunk-row [style*="#cbd5e1"] { color: #536252 !important; }
+    .odin-item:hover, .fact-item:hover, .chunk-row:hover { border-color: #bdcdb4; background: #f5f8f0; transform: none; }
+    .fact-item { border-left-color: #947126; }
+    .fact-item.verified { border-left-color: #58764b; }
+    .modal-card { border-color: #dfe5d7; background: #fff; box-shadow: 0 18px 60px #1d2f2530; }
+    .modal-header { background: #fbfcf8; border-color: #e5eadf; }
+    .proof-sidebar, .pdf-viewer-area { background: #f7f9f4; color: #304735; border-color: #e0e6db; }
+    .pdf-canvas-img { box-shadow: 0 4px 16px #263c2c18; border-color: #dfe5d7; }
+    @media (max-width: 1050px) { .three-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .box-container:last-child { grid-column: 1 / -1; } .metrics-ribbon { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .app-header { align-items: flex-start; } .app-header > div:last-child { width: 100%; justify-content: space-between; } .service-path { align-items: flex-start; flex-direction: column; } .metrics-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); } .three-boxes { display: flex; flex-direction: column; } .box-container { min-height: 320px; max-height: 60vh; } }
   </style>
 </head>
 <body>
@@ -293,15 +329,15 @@
   <!-- App Header -->
   <header class="app-header">
     <div style="display:flex; align-items:center; gap:16px;">
-      <div style="width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #00e5ff 0%, #7c4dff 100%); display:flex; align-items:center; justify-content:center; font-family:'Orbitron'; font-weight:900; color:#030d1c;">
+      <div style="width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #d5dfc9 0%, #e9d8a9 100%); display:flex; align-items:center; justify-content:center; font-family:'DM Sans'; font-weight:800; color:#304735;">
         TH
       </div>
       <div>
         <h1 class="font-orbitron" style="font-size:16px; font-weight:800; letter-spacing:0.5px; color:#fff;">
-          THOR SUB-AGENT // EVIDENCE & OCR PROOF ENGINE
+          Thor · contract evidence
         </h1>
         <p style="font-size:11px; color:var(--text-muted); font-family:'JetBrains Mono';">
-          Autonomous Pack Feeder (Odin) → Clause Chunker → Fact Extractor (gpt-oss-120b) → Visual PDF Highlight
+          Extracts contract passages and facts, with page-level source proof.
         </p>
       </div>
     </div>
@@ -309,36 +345,44 @@
     <div style="display:flex; align-items:center; gap:14px;">
       <div class="status-badge" id="engineStatus">
         <span class="pulse-dot"></span>
-        <span id="statusText">FEEDER READY (ODIN PACK)</span>
+        <span id="statusText">Ready to scan documents</span>
       </div>
       <button class="btn-run" id="btnRun" onclick="startAnalysis()">
-        <span>RUN ANALYSIS</span>
-        <span style="font-size:11px; opacity:0.8;">(&lt; 2 MIN)</span>
+        <span>Scan documents</span>
       </button>
     </div>
   </header>
 
+  <nav class="service-path" aria-label="ODIN workflow pages">
+    <div class="service-path-copy"><strong>HOW THIS CONNECTS</strong>This page scans the local document pack and saves facts with PDF proof. Agent trial compares exposure cases; Human review records a decision on the latest ODIN run.</div>
+    <div class="service-path-links">
+      <a href="http://localhost:3000/war-room?view=trial">Open agent trial <span>→</span></a>
+      <a href="http://localhost:3000/workflow?tab=review">Open human review <span>→</span></a>
+      <a href="/thor/">Thor evidence</a>
+    </div>
+  </nav>
+
   <!-- Metrics Ribbon -->
   <section class="metrics-ribbon">
     <div class="metric-card">
-      <div class="metric-label">Elapsed Time / Target</div>
+      <div class="metric-label">Scan duration</div>
       <div class="metric-val" id="metricTime" style="color:var(--cyan);">00:00.0 <span style="font-size:11px; color:var(--text-muted);">/ 02:00</span></div>
     </div>
     <div class="metric-card">
-      <div class="metric-label">Bundle Files Discovered</div>
+      <div class="metric-label">Documents found</div>
       <div class="metric-val" id="metricDocs" style="color:#fff;">0 <span style="font-size:11px; color:var(--text-muted);">/ 15</span></div>
     </div>
     <div class="metric-card">
-      <div class="metric-label">Evidence Chunks Stored</div>
+      <div class="metric-label">Evidence passages</div>
       <div class="metric-val" id="metricChunks" style="color:var(--amber);">0 <span style="font-size:11px; color:var(--text-muted);">chunks</span></div>
     </div>
     <div class="metric-card">
-      <div class="metric-label">Legal Facts Extracted</div>
+      <div class="metric-label">Facts extracted</div>
       <div class="metric-val" id="metricFacts" style="color:var(--emerald);">0 <span style="font-size:11px; color:var(--text-muted);">facts</span></div>
     </div>
     <div class="metric-card">
-      <div class="metric-label">Quote Integrity Status</div>
-      <div class="metric-val" id="metricRepairs" style="color:#60a5fa; font-size:15px; margin-top:4px;">VERIFIED 100%</div>
+      <div class="metric-label">Quote checks</div>
+      <div class="metric-val" id="metricRepairs" style="color:#60a5fa; font-size:15px; margin-top:4px;">Shown per fact</div>
     </div>
   </section>
 
@@ -349,13 +393,13 @@
       <div class="box-header">
         <div class="box-title" style="color:var(--cyan);">
           <span style="font-size:14px;">📦</span>
-          <span>BOX 1: ODIN FETCHER</span>
+          <span>1 · Documents</span>
         </div>
         <span class="font-mono" style="font-size:11px; color:var(--text-muted);" id="box1Count">0 files</span>
       </div>
       <div class="box-content" id="box1Content">
         <div style="text-align:center; padding:40px 10px; color:var(--text-muted); font-size:12px; font-family:'JetBrains Mono';">
-          Click "RUN ANALYSIS" to start Odin feeder stream from dataset/Pack/odin_dev_pack
+          Select “Scan documents” to load files, extract facts, and save searchable evidence.
         </div>
       </div>
     </div>
@@ -365,7 +409,7 @@
       <div class="box-header">
         <div class="box-title" style="color:var(--amber);">
           <span style="font-size:14px;">⚡</span>
-          <span>BOX 2: THOR EXTRACTED FACTS</span>
+          <span>2 · Extracted facts</span>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <span class="font-mono" style="font-size:10px; padding:2px 8px; border-radius:4px; background:rgba(255,179,0,0.15); color:var(--amber);">
@@ -386,7 +430,7 @@
       <div class="box-header">
         <div class="box-title" style="color:var(--emerald);">
           <span style="font-size:14px;">🗄️</span>
-          <span>BOX 3: STORED POSITION & VAULT</span>
+          <span>3 · Searchable evidence</span>
         </div>
         <span class="font-mono" style="font-size:11px; color:var(--text-muted);" id="box3Count">0 chunks</span>
       </div>

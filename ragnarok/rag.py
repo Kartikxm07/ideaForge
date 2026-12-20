@@ -138,25 +138,24 @@ def get_chunks(store: Store, owner: str, document_key: str) -> list[dict]:
 
 def _embed_text(model, text: str) -> list[float] | None:
     """
-    Request an embedding via the configured LLM provider.
-    Falls back to None if the provider doesn't support /embeddings,
+    Request a local Ollama embedding.
+    Falls back to None when the configured local embedding model is unavailable,
     in which case only BM25 (sparse) retrieval is used.
     """
     try:
         import httpx
         settings = model.settings
-        base_url = getattr(settings, "openrouter_base_url", None) or "https://openrouter.ai/api/v1"
-        api_key  = getattr(settings, "openrouter_api_key", "") or getattr(settings, "anthropic_api_key", "")
-        if not api_key:
-            return None
-        resp = httpx.post(
-            f"{base_url}/embeddings",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": "text-embedding-3-small", "input": text[:8000]},
-            timeout=15,
-        )
-        if resp.status_code == 200:
-            return resp.json()["data"][0]["embedding"]
+        base_url = (getattr(settings, "ollama_url", "http://127.0.0.1:11434") or "http://127.0.0.1:11434").rstrip("/")
+        embedding_model = getattr(settings, "ollama_embedding_model", "nomic-embed-text")
+        resp = httpx.post(f"{base_url}/api/embed", json={"model": embedding_model, "input": text[:8000]}, timeout=30)
+        if resp.status_code == 404:
+            resp = httpx.post(f"{base_url}/api/embeddings", json={"model": embedding_model, "prompt": text[:8000]}, timeout=30)
+        resp.raise_for_status()
+        data = resp.json()
+        if data.get("embeddings"):
+            return data["embeddings"][0]
+        if data.get("embedding"):
+            return data["embedding"]
     except Exception:
         pass
     return None

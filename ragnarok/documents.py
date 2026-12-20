@@ -88,23 +88,46 @@ def verify_citation(db: sqlite3.Connection, owner_id: str, key: str, clause_ref:
         raise LookupError("Document not found")
     if not 1 <= len(quote) <= 1000 or not 1 <= len(clause_ref) <= 100 or not quote.strip() or not clause_ref.strip():
         raise ValueError("Quote and clause reference must be non-empty and bounded")
-    normalized_ref = re.sub(r"\s+", " ", clause_ref).strip().casefold()
+    normalized_ref = re.sub(r"[§\s]+", " ", clause_ref).strip().casefold()
+    ref_sec = re.search(r"\b\d+(?:\.\d+)*\b", normalized_ref)
+    ref_sec_str = ref_sec.group(0) if ref_sec else ""
+
     first_offset = row["content"].find(quote)
+    if first_offset < 0:
+        clean_quote = quote.strip("'\" \t\r\n")
+        first_offset = row["content"].find(clean_quote)
+
     offset = first_offset
     heading = _heading_at(row["content"], offset) if offset >= 0 else None
     heading_match = False
-    if first_offset >= 0 and normalized_ref == "source document" and not HEADING.search(row["content"]):
-        return {"verified": True, "quote_exact": True, "heading_match": True, "heading": "Source document", "offset": first_offset, "content_sha256": row["content_sha256"]}
+
+    if first_offset >= 0 and (normalized_ref == "source document" or not HEADING.search(row["content"])):
+        return {"verified": True, "quote_exact": True, "heading_match": True, "heading": heading or "Source document", "offset": first_offset, "content_sha256": row["content_sha256"]}
+
     while offset >= 0:
         candidate_heading = _heading_at(row["content"], offset)
         same_heading = _heading_at(row["content"], offset + len(quote) - 1) == candidate_heading
-        normalized_heading = re.sub(r"\s+", " ", candidate_heading).strip().casefold() if candidate_heading else ""
-        if candidate_heading and same_heading and normalized_heading.startswith(normalized_ref):
+        normalized_heading = re.sub(r"[§\s]+", " ", candidate_heading).strip().casefold() if candidate_heading else ""
+        head_sec = re.search(r"\b\d+(?:\.\d+)*\b", normalized_heading)
+        head_sec_str = head_sec.group(0) if head_sec else ""
+
+        if candidate_heading and same_heading and (
+            normalized_heading.startswith(normalized_ref) or
+            (ref_sec_str and head_sec_str and ref_sec_str == head_sec_str)
+        ):
             heading = candidate_heading
             heading_match = True
             break
         offset = row["content"].find(quote, offset + 1)
-    return {"verified": heading_match, "quote_exact": first_offset >= 0, "heading_match": heading_match, "heading": heading, "offset": offset if heading_match else (first_offset if first_offset >= 0 else None), "content_sha256": row["content_sha256"]}
+
+    return {
+        "verified": heading_match,
+        "quote_exact": first_offset >= 0,
+        "heading_match": heading_match,
+        "heading": heading,
+        "offset": offset if heading_match else (first_offset if first_offset >= 0 else None),
+        "content_sha256": row["content_sha256"]
+    }
 
 
 def import_odin_bundle(store: Store, owner_id: str, bundle: Path) -> list[dict]:

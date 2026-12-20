@@ -75,7 +75,7 @@ def import_event_records(store: Store, owner_id: str, filename: str, events: lis
                 (str(uuid.uuid4()), owner_id, filename, line_number, sha256(line.encode("utf-8")).hexdigest(), error_type, now()),
             )
         Store.audit(db, owner_id, "event.import", filename, f"created:{created};quarantined:{len(errors)}")
-        return {"kind": "events", "records": len(events) + len(errors), "created": created, "duplicates": len(events) - created, "quarantined": len(errors)}
+        return {"kind": "events", "records": len(events) + len(errors), "created": created, "duplicates": len(events) - created, "quarantined": len(errors), "event_ids": [event.event_id for event in events]}
 
 
 def import_event_drop(store: Store, owner_id: str, path: Path) -> dict:

@@ -178,9 +178,10 @@ class ThorExtractor:
         llm_model: Optional[str] = None,
         timeout_seconds: float = 45.0,
     ):
-        self.base_url = llm_base_url or os.environ.get("ODIN_LLM_BASE_URL", "")
-        self.api_key = llm_api_key or os.environ.get("ODIN_LLM_API_KEY", "")
-        self.model = llm_model or os.environ.get("ODIN_LLM_MODEL", "gpt-oss-120b")
+        ollama_url = os.environ.get("RAGNAROK_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+        self.base_url = llm_base_url or f"{ollama_url}/v1"
+        self.api_key = llm_api_key or "ollama"
+        self.model = llm_model or os.environ.get("RAGNAROK_OLLAMA_MODEL", "llama3.2")
         self.timeout = timeout_seconds
 
     def extract_facts_for_contract(

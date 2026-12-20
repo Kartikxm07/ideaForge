@@ -296,7 +296,7 @@ def get_easyocr_reader():
                 import easyocr
                 _easyocr_reader = easyocr.Reader(['en'], gpu=False, verbose=False)
             except Exception:
-                logger.warning("EasyOCR unavailable; trying Tesseract", exc_info=True)
+                logger.warning("EasyOCR package/model unavailable; trying Tesseract", exc_info=True)
                 return None
     return _easyocr_reader
 
