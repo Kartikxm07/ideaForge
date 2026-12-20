@@ -869,6 +869,7 @@ def install_workspace(app, store, settings, owner, session):
             "A3 describes the extra 5% as additional to the table credit.\n"
             if "e-04" in question_lower or "march 3" in question_lower else ""
         )
+        evidence_context = "\n\n---\n\n".join(evidence_blocks)
         prompt = (
             "You are Odin, an expert legal and commercial intelligence system.\n"
             "Answer the following question strictly based on the evidence below.\n"
@@ -887,7 +888,7 @@ def install_workspace(app, store, settings, owner, session):
             "Format: Answer first, then a 'Citations:' section.\n\n"
             f"QUESTION: {body.question}\n\n"
             f"RETRIEVED CHUNKS:\n{context_blocks}\n\n"
-            f"AGREEMENTS AND EVENT RECORDS:\n{'\n\n---\n\n'.join(evidence_blocks)}\n\n"
+            f"AGREEMENTS AND EVENT RECORDS:\n{evidence_context}\n\n"
             "Answer (grounded in the supplied evidence only):"
         )
 

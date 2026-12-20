@@ -56,7 +56,10 @@ def test_graph_fans_out_and_debates_once(tmp_path):
     result = run_view(store, "org", run["id"])
     assert result["status"] == "COMPLETE", result["error"]
     assert {x["document_key"] for x in result["extractions"]} == {"A", "B"}
-    assert len(result["timeline"]) == 2
+    sourced = [item for item in result["timeline"] if item.get("source_tag") == "sourced"]
+    assert {item["document_key"] for item in sourced} == {"A", "B"}
+    assert all(item["date"] == "2027-03-15" for item in sourced)
+    assert all(item["worst_case_usd"] >= 0 for item in result["timeline"])
     assert len(result["findings"]) == 1
     assert [x["verdict"] for x in result["verifications"]] == ["challenged", "confirmed"]
     assert len(result["rulings"]) == 1

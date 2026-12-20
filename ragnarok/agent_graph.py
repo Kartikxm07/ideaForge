@@ -25,7 +25,7 @@ from .agents import (
 from .store import Store
 from .rag import upsert_chunks, hybrid_search, evaluate_retrieval
 from .thor_bridge import extract_with_thor
-from .norns_finance import compute_exposure, parse_ledger
+from .norns_finance import compute_exposure
 from .citation_checker import check_chunks_for_document
 
 
@@ -250,14 +250,9 @@ def build_graph(store: Store, owner: str, run_id: str, model, checkpointer=None)
             confirmed_count = sum(1 for v in prior_verifications if v.get("verdict") == "confirmed")
 
             # ── Financial exposure calculation (Gap 1) ────────────────────────
-            ledger_path = (
-                Path(__file__).resolve().parents[1]
-                / "dataset" / "Pack" / "odin_dev_pack" / "bundle" / "data"
-                / "payments_ledger.csv"
-            )
-            ledger_rows: list[dict] = []
-            if ledger_path.is_file():
-                ledger_rows = parse_ledger(ledger_path.read_text(encoding="utf-8"))
+            # Use only the current organization's imported ledger records.
+            with store.connect() as db:
+                ledger_rows = _list(db, owner, "agent-ledger-row")
 
             milestones, total_usd = compute_exposure(
                 extractions=terms, ledger_rows=ledger_rows, clock_t=clock_t,
