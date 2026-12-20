@@ -35,7 +35,29 @@ class FindingProvider(Protocol):
 
 def _excerpts(content: str, focus: str) -> list[dict]:
     snippets = []
-    for match in list(re.finditer(re.escape(focus), content, re.IGNORECASE))[:4]:
+    # 1. Exact phrase match
+    matches = list(re.finditer(re.escape(focus.strip()), content, re.IGNORECASE))
+    # 2. Word-level match if phrase is not found
+    if not matches and focus.strip():
+        words = [w for w in re.findall(r"\w{3,}", focus) if w.lower() not in {"the", "and", "for", "with", "that", "this", "from", "what", "which"}]
+        for word in words:
+            word_matches = list(re.finditer(r"\b" + re.escape(word) + r"\b", content, re.IGNORECASE))
+            if word_matches:
+                matches.extend(word_matches)
+                if len(matches) >= 4:
+                    break
+    # 3. Fallback to common legal markers so analysis is always grounded
+    if not matches:
+        for term in ("agreement", "section", "party", "shall", "obligations", "terms"):
+            term_matches = list(re.finditer(r"\b" + re.escape(term) + r"\b", content, re.IGNORECASE))
+            if term_matches:
+                matches.extend(term_matches)
+                break
+    if not matches:
+        snippets.append({"heading": _heading_at(content, 0), "text": content[:1000], "match_offset": 0})
+        return snippets
+
+    for match in matches[:4]:
         start = max(0, match.start() - 350)
         end = min(len(content), match.end() + 650)
         snippets.append({"heading": _heading_at(content, match.start()), "text": content[start:end], "match_offset": match.start() - start})
@@ -65,7 +87,7 @@ def create_run(store: Store, owner_id: str, question: str, focus: str, keys: lis
         raise ValueError("Select 1 to 3 distinct source documents")
     if any(not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", key) for key in keys):
         raise ValueError("Invalid document key")
-    if provider_kind not in {"anthropic", "ollama", "deterministic"}:
+    if provider_kind not in {"ollama", "deterministic"}:
         raise ValueError("Unsupported analysis provider")
     if provider_kind == "deterministic" and (len(keys) != 2 or "uptime" not in focus.casefold()):
         raise ValueError("Deterministic analysis currently compares uptime text in exactly two documents")

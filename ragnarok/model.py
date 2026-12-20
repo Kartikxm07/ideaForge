@@ -1,6 +1,5 @@
-"""Evidence proposal provider. Credentials are read only from environment settings."""
+"""Local Ollama provider for planning, analysis, and finding proposals."""
 import json
-import anthropic
 import httpx
 from pydantic import ValidationError
 from .config import Settings
@@ -27,56 +26,54 @@ class ModelUnavailable(Exception):
     pass
 
 
-class ClaudeProvider:
-    """Calls Anthropic Claude API for planning and finding proposals."""
+class OllamaProvider:
+    """Calls the local Ollama chat API; no cloud provider is used."""
 
     def __init__(self, settings: Settings):
         self.settings = settings
-        self._client = anthropic.Anthropic(api_key=settings.anthropic_api_key) if settings.anthropic_api_key and not settings.openrouter_api_key else None
+        self.base_url = (getattr(settings, "ollama_url", "http://127.0.0.1:11434") or "http://127.0.0.1:11434").rstrip("/")
+        self.timeout = 120.0
 
     def health(self) -> dict:
-        if self.settings.openrouter_api_key:
-            return {"available": True, "provider": "openrouter", "model": self.settings.model_heavy, "reason": None}
-        if not self._client:
-            return {"available": False, "model": self.settings.model_heavy, "reason": "No LLM API key configured"}
         try:
-            # Lightweight ping — list models endpoint (no tokens burned)
-            self._client.models.retrieve(self.settings.model_heavy)
-            return {"available": True, "model": self.settings.model_heavy, "reason": None}
+            response = httpx.get(f"{self.base_url}/api/tags", timeout=5.0)
+            response.raise_for_status()
+            models = response.json().get("models", [])
+            selected = getattr(self.settings, "ollama_model", "") or self.settings.model_heavy
+            installed = {str(item.get("name", "")).split(":")[0] for item in models}
+            available = selected.split(":")[0] in installed
+            return {
+                "available": available,
+                "provider": "ollama",
+                "model": selected,
+                "reason": None if available else f"Model is not installed. Run: ollama pull {selected}",
+            }
         except Exception as exc:
-            return {"available": False, "model": self.settings.model_heavy, "reason": type(exc).__name__}
+            selected = getattr(self.settings, "ollama_model", "") or self.settings.model_heavy
+            return {"available": False, "provider": "ollama", "model": selected, "reason": f"Ollama is not reachable at {self.base_url} ({type(exc).__name__})"}
 
     def _call(self, prompt: str, model: str, max_tokens: int = 4096) -> str:
-        if self.settings.openrouter_api_key:
-            try:
-                response = httpx.post(
-                    "https://openrouter.ai/api/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {self.settings.openrouter_api_key}",
-                        "HTTP-Referer": "https://localhost",
-                        "X-Title": "Odin Contract Intelligence",
-                    },
-                    json={"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0},
-                    timeout=90,
-                )
-                response.raise_for_status()
-                return response.json()["choices"][0]["message"]["content"]
-            except httpx.HTTPStatusError as exc:
-                err_detail = exc.response.text[:300]
-                raise ModelUnavailable(f"OpenRouter HTTP {exc.response.status_code}: {err_detail}") from exc
-            except (httpx.HTTPError, KeyError, IndexError, TypeError) as exc:
-                raise ModelUnavailable(f"OpenRouter request failed: {exc}") from exc
-        if not self._client:
-            raise ModelUnavailable("No LLM API key configured")
         try:
-            message = self._client.messages.create(
-                model=model,
-                max_tokens=max_tokens,
-                messages=[{"role": "user", "content": prompt}],
+            response = httpx.post(
+                f"{self.base_url}/api/chat",
+                json={
+                    "model": model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                    "options": {"temperature": 0, "num_predict": max_tokens},
+                },
+                timeout=self.timeout,
             )
-            return message.content[0].text
-        except anthropic.APIError as exc:
-            raise ModelUnavailable(f"Anthropic API error: {exc}") from exc
+            response.raise_for_status()
+            content = response.json().get("message", {}).get("content")
+            if not isinstance(content, str) or not content.strip():
+                raise ModelUnavailable("Ollama returned an empty response")
+            return content
+        except httpx.HTTPStatusError as exc:
+            detail = exc.response.text[:300]
+            raise ModelUnavailable(f"Ollama HTTP {exc.response.status_code}: {detail}") from exc
+        except httpx.HTTPError as exc:
+            raise ModelUnavailable(f"Ollama request failed at {self.base_url}: {type(exc).__name__}") from exc
 
     def plan(self, prompt: str) -> list[Step]:
         instructions = (
@@ -121,5 +118,5 @@ class ClaudeProvider:
             raise ModelUnavailable(f"Model returned invalid findings: {type(exc).__name__}") from exc
 
 
-# Keep the old name as an alias so nothing else breaks
-OllamaProvider = ClaudeProvider
+# Compatibility alias for older imports. Both names use local Ollama only.
+ClaudeProvider = OllamaProvider

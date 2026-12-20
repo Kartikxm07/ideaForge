@@ -158,7 +158,7 @@ def _set_status(store: Store, owner: str, run_id: str, status: str, error: str |
 def _json_call(model, prompt: str, limit: int = 2500) -> dict:
     last_err = None
     for attempt in range(2):
-        raw = model._call(prompt + ("\nReturn valid JSON only." if attempt else ""), getattr(model.settings, "model_heavy", "openai/gpt-oss-120b"), limit)
+        raw = model._call(prompt + ("\nReturn valid JSON only." if attempt else ""), getattr(model.settings, "model_heavy", "llama3.2"), limit)
         try:
             value = _parse_json_response(raw)
             if isinstance(value, dict):

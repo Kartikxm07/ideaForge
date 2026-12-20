@@ -30,7 +30,7 @@ from .citation_checker import check_chunks_for_document
 
 
 MAX_MODEL_CALLS = 80
-MAX_DEBATE_ROUNDS = 3
+MAX_DEBATE_ROUNDS = 1
 
 
 class OdinState(TypedDict, total=False):
@@ -77,6 +77,15 @@ def _model_json(store: Store, owner: str, run_id: str, node: str, model, prompt:
         row = db.execute("SELECT data FROM web_records WHERE id=? AND owner_id=? AND kind='agent-model-cache'", (key, owner)).fetchone()
         if row:
             return json.loads(row["data"])["output"]
+        cross_row = db.execute(
+            "SELECT data FROM web_records WHERE owner_id=? AND kind='agent-model-cache' "
+            "AND json_extract(data,'$.prompt_sha256')=? ORDER BY created_at DESC LIMIT 1",
+            (owner, digest)
+        ).fetchone()
+        if cross_row:
+            cached_output = json.loads(cross_row["data"])["output"]
+            _save(db, owner, "agent-model-cache", {"run_id": run_id, "node": node, "prompt_sha256": digest, "output": cached_output}, key)
+            return cached_output
         used = db.execute("SELECT count(*) FROM web_records WHERE owner_id=? AND kind='agent-model-cache' AND json_extract(data,'$.run_id')=?", (owner, run_id)).fetchone()[0]
     if used >= MAX_MODEL_CALLS:
         raise ValueError(f"Model-call budget reached ({MAX_MODEL_CALLS})")
@@ -135,6 +144,25 @@ def build_graph(store: Store, owner: str, run_id: str, model, checkpointer=None)
                 if not row:
                     raise ValueError(f"Missing document: {doc_id}")
                 content = row["content"]
+
+            # ── Fast-path: Reuse verified extractions if this document content is already extracted ──
+            with store.connect() as db:
+                cached_terms = db.execute(
+                    "SELECT data FROM web_records WHERE owner_id=? AND kind='agent-extraction' "
+                    "AND json_extract(data,'$.document_key')=? "
+                    "AND json_extract(data,'$.citation.content_sha256')=?",
+                    (owner, doc_id, row["content_sha256"])
+                ).fetchall()
+            if cached_terms:
+                with store.connect() as db:
+                    for index, c_row in enumerate(cached_terms):
+                        t_data = json.loads(c_row["data"])
+                        t_data["run_id"] = run_id
+                        result = _save(db, owner, "agent-extraction", t_data,
+                                       _stable_id(run_id, "Thor", f"{doc_id}:{t_data.get('citation', {}).get('chunk_id')}:{index}"))
+                        saved.append(result["id"])
+                _message(store, owner, run_id, "Thor", "Odin", f"{doc_id}: {len(saved)} verified terms")
+                return {"extraction_ids": saved}
 
             # ── RAG ingest: 512-token chunks → SQLite FTS5 + embedding slot ──
             n_chunks = upsert_chunks(store, owner, doc_id, content)
@@ -246,6 +274,7 @@ def build_graph(store: Store, owner: str, run_id: str, model, checkpointer=None)
                         "chunk_id": ms.milestone_id, "document_key": ms.document_key,
                     },
                     "source_tag": "computed",
+                    "clock_t": clock_t,
                     "formula": ms.formula,
                     "worst_case_usd": ms.worst_case_usd,
                     "event_type": ms.event_type,
@@ -326,7 +355,7 @@ def build_graph(store: Store, owner: str, run_id: str, model, checkpointer=None)
 
             ids: list[str] = []
             with store.connect() as db:
-                for index, item in enumerate(findings_raw[:8]):
+                for index, item in enumerate(findings_raw[:3]):
                     if not isinstance(item, dict):
                         continue
 

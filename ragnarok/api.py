@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from .config import Settings
 from .analysis import cancel_run, create_run, run_view
 from .documents import delete_document as remove_document, search_documents, upsert_document, verify_citation
-from .model import ModelUnavailable, ClaudeProvider
+from .model import ModelUnavailable, OllamaProvider
 from .operational_events import OperationalEvent, add_event, list_events
 from .store import Store
 from .tools import Step, TOOL_INFO
@@ -50,14 +50,14 @@ class AnalysisRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     focus: str = Field(min_length=2, max_length=100)
     document_keys: list[str] = Field(min_length=1, max_length=3)
-    provider_kind: str = Field(default="anthropic", pattern="^(anthropic|ollama|deterministic)$")
+    provider_kind: str = Field(default="ollama", pattern="^(ollama|deterministic)$")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     store = Store(settings.db_path)
     store.migrate()
-    model = ClaudeProvider(settings)
+    model = OllamaProvider(settings)
     app = FastAPI(title="Ragnarok Local Runtime", version="0.1.0")
     session = install_auth(app, store)
 
@@ -219,7 +219,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return search_documents(db, actor, q, limit)
 
     @app.get("/api/v1/documents/{document_key}")
-    async def get_document(document_key: str, actor: str = Depends(owner)):
+    async def get_document(document_key: str, actor: str = Depends(workspace_owner)):
         with store.connect() as db:
             row = db.execute("SELECT * FROM documents WHERE owner_id=? AND document_key=?", (actor, document_key)).fetchone()
             if row is None:
@@ -227,12 +227,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return dict(row)
 
     @app.delete("/api/v1/documents/{document_key}", status_code=204)
-    async def delete_document(document_key: str, actor: str = Depends(owner)):
+    async def delete_document(document_key: str, actor: str = Depends(workspace_owner)):
         if not remove_document(store, actor, document_key):
             raise HTTPException(status_code=404, detail="Document not found")
 
     @app.post("/api/v1/citations/verify")
-    async def verify(request: CitationRequest, actor: str = Depends(owner)):
+    async def verify(request: CitationRequest, actor: str = Depends(workspace_owner)):
         with store.connect() as db:
             try:
                 return verify_citation(db, actor, request.document_key, request.clause_ref, request.quote)
@@ -242,7 +242,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/analyses", status_code=201)
-    async def new_analysis(request: AnalysisRequest, idempotency_key: str | None = Header(default=None, max_length=128), actor: str = Depends(owner)):
+    async def new_analysis(request: AnalysisRequest, idempotency_key: str | None = Header(default=None, max_length=128), actor: str = Depends(workspace_owner)):
         try:
             return create_run(store, actor, request.question, request.focus, request.document_keys, idempotency_key, request.provider_kind)
         except LookupError as exc:
@@ -251,13 +251,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/v1/analyses")
-    async def list_analyses(limit: int = Query(default=20, ge=1, le=100), actor: str = Depends(owner)):
+    async def list_analyses(limit: int = Query(default=20, ge=1, le=100), actor: str = Depends(workspace_owner)):
         with store.connect() as db:
             ids = db.execute("SELECT id FROM analysis_runs WHERE owner_id=? ORDER BY created_at DESC LIMIT ?", (actor, limit)).fetchall()
             return [run_view(db, actor, row["id"]) for row in ids]
 
     @app.get("/api/v1/analyses/{run_id}")
-    async def get_analysis(run_id: str, actor: str = Depends(owner)):
+    async def get_analysis(run_id: str, actor: str = Depends(workspace_owner)):
         with store.connect() as db:
             result = run_view(db, actor, run_id)
             if result is None:
@@ -265,7 +265,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return result
 
     @app.post("/api/v1/analyses/{run_id}/cancel")
-    async def cancel_analysis(run_id: str, actor: str = Depends(owner)):
+    async def cancel_analysis(run_id: str, actor: str = Depends(workspace_owner)):
         try:
             result = cancel_run(store, actor, run_id)
         except ValueError as exc:
@@ -275,7 +275,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return result
 
     @app.post("/api/v1/operational-events", status_code=201)
-    async def new_operational_event(request: OperationalEvent, actor: str = Depends(owner)):
+    async def new_operational_event(request: OperationalEvent, actor: str = Depends(workspace_owner)):
         try:
             created = add_event(store, actor, request)
             return {"event_id": request.event_id, "created": created}
@@ -283,12 +283,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/api/v1/operational-events")
-    async def operational_event_list(as_of: date | None = None, limit: int = Query(default=100, ge=1, le=500), actor: str = Depends(owner)):
+    async def operational_event_list(as_of: date | None = None, limit: int = Query(default=100, ge=1, le=500), actor: str = Depends(workspace_owner)):
         with store.connect() as db:
             return list_events(db, actor, as_of, limit)
 
     @app.get("/api/v1/operational-events/{event_id}")
-    async def get_operational_event(event_id: str, actor: str = Depends(owner)):
+    async def get_operational_event(event_id: str, actor: str = Depends(workspace_owner)):
         with store.connect() as db:
             row = db.execute("SELECT * FROM operational_events WHERE owner_id=? AND event_id=?", (actor, event_id)).fetchone()
             if row is None:
@@ -296,7 +296,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return dict(row)
 
     @app.delete("/api/v1/operational-events/{event_id}", status_code=204)
-    async def delete_operational_event(event_id: str, actor: str = Depends(owner)):
+    async def delete_operational_event(event_id: str, actor: str = Depends(workspace_owner)):
         with store.connect() as db:
             changed = db.execute("DELETE FROM operational_events WHERE owner_id=? AND event_id=?", (actor, event_id)).rowcount
             if not changed:
@@ -304,7 +304,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             Store.audit(db, actor, "event.delete", event_id, "allowed")
 
     @app.get("/api/v1/event-import-errors")
-    async def event_import_errors(limit: int = Query(default=100, ge=1, le=500), actor: str = Depends(owner)):
+    async def event_import_errors(limit: int = Query(default=100, ge=1, le=500), actor: str = Depends(workspace_owner)):
         with store.connect() as db:
             rows = db.execute("SELECT source_file,line_number,line_sha256,error_type,recorded_at FROM event_import_errors WHERE owner_id=? ORDER BY recorded_at DESC,line_number LIMIT ?", (actor, limit)).fetchall()
             return [dict(row) for row in rows]
