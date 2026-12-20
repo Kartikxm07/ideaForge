@@ -78,6 +78,7 @@ export type OdinRun = {
   status: string;
   error?: string | null;
   document_keys?: string[];
+  checkpoints?: string[];
   extractions: {
     id: string;
     document_key: string;
@@ -91,7 +92,11 @@ export type OdinRun = {
     id: string;
     document_key: string;
     date: string;
+    clock_t?: string;
+    source_tag?: "sourced" | "computed";
     description: string;
+    worst_case_usd?: number;
+    formula?: string;
     citation: OdinCitation;
   }[];
   scenarios?: {
@@ -103,6 +108,9 @@ export type OdinRun = {
     upheld_ruling_ids: string[];
     review_ruling_ids: string[];
     exposure_amount: number | null;
+    base_exposure_usd?: number | null;
+    resolved_exposure_usd?: number | null;
+    resolved_finding_count?: number;
     limitation: string;
   }[];
   findings: {
