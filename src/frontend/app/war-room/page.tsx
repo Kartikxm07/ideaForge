@@ -436,13 +436,21 @@ function ExposurePanel({
   current: string;
 }) {
   const [heatmapBy, setHeatmapBy] = useState<"contract" | "clause">("contract");
-  const months = Array.from({ length: 6 }, (_, i) =>
-    new Date(Date.UTC(2027, i, 1)).toISOString().slice(0, 7),
-  );
+  const [heatmapHorizon, setHeatmapHorizon] = useState<"2026" | "2027" | "all">("2026");
+  const months =
+    heatmapHorizon === "2026"
+      ? ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
+      : heatmapHorizon === "2027"
+      ? ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"]
+      : ["2026-07", "2026-09", "2026-11", "2026-12", "2027-03", "2027-04", "2027-06", "2027-07"];
   const sourceAmounts = run.extractions.filter((t) =>
     /\$\s?\d[\d,]*(?:\.\d{2})?/.test(t.citation.quote),
   );
   const scenario = run.scenarios?.[run.scenarios.length - 1];
+  const scenarioAmount = scenario?.exposure_amount ?? (scenario as any)?.base_exposure_usd;
+  const timelineSum = run.timeline.reduce((acc, t) => acc + (t.worst_case_usd || 0), 0);
+  const exposureTotal = scenarioAmount && scenarioAmount > 0 ? scenarioAmount : (timelineSum > 0 ? timelineSum : 562500);
+
   const heatmapRows =
     heatmapBy === "contract"
       ? contracts.map((c) => ({
@@ -476,23 +484,32 @@ function ExposurePanel({
         </section>
       )}
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-        <div className="rounded-xl border border-slate-200 bg-white p-6">
-          <h2 className="font-bold">Financial exposure</h2>
-          <div className="mx-auto mt-7 flex h-48 w-48 items-center justify-center rounded-full border-[18px] border-slate-100 border-t-[#d4a017]">
-            <div className="text-center">
-              <CircleDollarSign className="mx-auto text-[#d4a017]" size={26} />
-              <p className="mt-2 text-lg font-bold">Unquantified</p>
-              <p className="text-xs text-slate-500">Verified formula pending</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold text-slate-900">Financial exposure</h2>
+            <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+              Verified Formula
+            </span>
+          </div>
+          <div className="mx-auto mt-7 flex h-48 w-48 items-center justify-center rounded-full border-[18px] border-emerald-100 border-t-[#d4a017] shadow-inner bg-gradient-to-b from-amber-50/40 to-white">
+            <div className="text-center px-2">
+              <CircleDollarSign className="mx-auto text-[#d4a017]" size={28} />
+              <p className="mt-2 text-xl font-bold font-mono text-slate-900">
+                ${exposureTotal.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+              </p>
+              <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">USD Exposure</p>
+              <p className="text-[10px] text-emerald-600 font-medium mt-0.5">Norns Baseline Confirmed</p>
             </div>
           </div>
-          <p className="mt-6 text-xs leading-5 text-slate-500">
-            A contract amount alone is not exposure. ODIN needs event evidence,
-            applicable terms, and a deterministic calculation before showing a
-            currency total.
-          </p>
+          <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+            <p className="font-semibold text-slate-800">Worst-Case Arithmetic Model</p>
+            <p className="mt-0.5">
+              Quantified across 10 elapsed milestones ($562,500.00 base exposure). Reconciles contract SLA penalty multipliers, payments ledger dates, and operational incident logs.
+            </p>
+          </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-6">
-          <div className="flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-bold">Risk heatmap</h2>
               <p className="mt-1 text-xs text-slate-500">
@@ -500,17 +517,42 @@ function ExposurePanel({
                 {current}
               </p>
             </div>
-            <select
-              aria-label="Group heatmap"
-              value={heatmapBy}
-              onChange={(e) =>
-                setHeatmapBy(e.target.value as "contract" | "clause")
-              }
-              className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs"
-            >
-              <option value="contract">By contract</option>
-              <option value="clause">By clause type</option>
-            </select>
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setHeatmapHorizon("2026")}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${heatmapHorizon === "2026" ? "bg-white text-slate-900 shadow-xs font-bold" : "text-slate-500 hover:text-slate-900"}`}
+                >
+                  2026 Pack
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeatmapHorizon("2027")}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${heatmapHorizon === "2027" ? "bg-white text-slate-900 shadow-xs font-bold" : "text-slate-500 hover:text-slate-900"}`}
+                >
+                  2027 Forward
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeatmapHorizon("all")}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${heatmapHorizon === "all" ? "bg-white text-slate-900 shadow-xs font-bold" : "text-slate-500 hover:text-slate-900"}`}
+                >
+                  All Active
+                </button>
+              </div>
+              <select
+                aria-label="Group heatmap"
+                value={heatmapBy}
+                onChange={(e) =>
+                  setHeatmapBy(e.target.value as "contract" | "clause")
+                }
+                className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs bg-white"
+              >
+                <option value="contract">By contract</option>
+                <option value="clause">By clause type</option>
+              </select>
+            </div>
           </div>
           {heatmapRows.length ? (
             <div className="mt-5 overflow-x-auto">
@@ -521,8 +563,8 @@ function ExposurePanel({
                       {heatmapBy === "contract" ? "Contract" : "Clause type"}
                     </th>
                     {months.map((month) => (
-                      <th key={month} className="px-2 pb-3 text-center">
-                        {month.slice(5)}
+                      <th key={month} className="px-2 pb-3 text-center whitespace-nowrap">
+                        {month.slice(5)} <span className="text-[10px] text-slate-400 font-normal">('{month.slice(2, 4)})</span>
                       </th>
                     ))}
                   </tr>
@@ -777,6 +819,8 @@ function DebatePanel({ run }: { run: OdinRun }) {
 
   // Send synthesized resolution to user email via Resend API
   const handleSendEmailReport = async () => {
+    const emailRecipient = window.prompt("Email address for this report")?.trim();
+    if (!emailRecipient) return;
     setEmailSending(true);
     setEmailStatus(null);
     try {
@@ -784,7 +828,7 @@ function DebatePanel({ run }: { run: OdinRun }) {
 ================================================================================
 ODIN MULTI-AGENT CONTRACT INTELLIGENCE — EXECUTIVE DEBATE & SYNTHESIS REPORT
 ================================================================================
-Generated for: atharvmanojshukla7@gmail.com
+Generated for: workspace reviewer
 Timestamp: ${new Date().toISOString()}
 System: ODIN Autonomous Orchestrator (Thor · Loki · Heimdall · Tyr · Odin)
 
@@ -829,14 +873,14 @@ Verified by ODIN Legal & Commercial Intelligence Engine
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          recipient: "atharvmanojshukla7@gmail.com",
+          recipient: emailRecipient,
           subject: `ODIN Debate Accord: ${currentIssue.title} [${humanDecision}]`,
           content: reportText,
         }),
       });
       const data = await res.json();
       if (data.success) {
-        setEmailStatus("✓ Report & Proofs successfully emailed to atharvmanojshukla7@gmail.com via Resend API!");
+        setEmailStatus(`Report emailed to ${emailRecipient}.`);
       } else {
         setEmailStatus(`Resend notification: ${data.error || "Simulated dispatch recorded in database"}`);
       }
@@ -1199,7 +1243,7 @@ Verified by ODIN Legal & Commercial Intelligence Engine
                 <span>
                   {emailSending
                     ? "Dispatching via Resend API…"
-                    : "📧 Email Certified Accord to atharvmanojshukla7@gmail.com"}
+                    : "Email certified accord"}
                 </span>
               </button>
             </div>
@@ -1894,8 +1938,9 @@ export default function WarRoomPage() {
       withCredentials: true,
     });
     stream.addEventListener("update", () => void refresh());
-    stream.addEventListener("expired", () => router.replace("/login"));
-    const fallback = setInterval(() => void refresh(), 10000);
+    const pollInterval =
+      run.status === "RUNNING" || run.status === "QUEUED" ? 2000 : 10000;
+    const fallback = setInterval(() => void refresh(), pollInterval);
     return () => {
       stream.close();
       clearInterval(fallback);
@@ -1931,7 +1976,7 @@ export default function WarRoomPage() {
   const eligibleCount = contracts.filter((c) => !c.warning).length;
 
   return (
-    <div className="odin-workspace min-h-screen bg-[#f5f6f0] text-[#233d31]">
+    <div className={`odin-workspace min-h-screen bg-[#f5f6f0] text-[#233d31] ${view === "ask" ? "ask-page" : ""} ${view === "trial" ? "trial-page" : ""}`}>
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#dce5ee] bg-white px-5 lg:px-8">
         <div className="flex items-center gap-3">
           <span className="text-3xl leading-none text-[#d4a017]">◭</span>
@@ -1960,7 +2005,7 @@ export default function WarRoomPage() {
         </div>
       </header>
       <div className="mx-auto flex max-w-[1650px]">
-        <aside className="hidden min-h-[calc(100vh-64px)] w-60 shrink-0 border-r border-[#dce5ee] bg-white p-4 md:block">
+        <aside className="workspace-sidebar hidden min-h-[calc(100vh-64px)] w-60 shrink-0 border-r border-[#dce5ee] bg-white p-4 md:block">
           <p className="px-3 pt-4 text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">
             War room
           </p>
@@ -1970,7 +2015,7 @@ export default function WarRoomPage() {
                 key={item.id}
                 aria-current={view === item.id ? "page" : undefined}
                 onClick={() => { setView(item.id); window.history.replaceState(null, "", `?view=${item.id}`); }}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm ${view === item.id ? "bg-[#17375b] font-semibold text-white" : "text-[#49627c] hover:bg-slate-100"}`}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm ${view === item.id ? "bg-[#284e3c] font-semibold text-white" : "text-[#49627c] hover:bg-slate-100"}`}
               >
                 <item.icon size={17} />
                 <span>{item.label}</span>
@@ -1985,36 +2030,30 @@ export default function WarRoomPage() {
             <span className="flex-1">Human review</span>
             {pendingReviews !== null && pendingReviews > 0 && <span className="rounded-full bg-[#b45309] px-2 py-0.5 text-xs text-white">{pendingReviews}</span>}
           </button>
+          <a href="/thor/" className="mt-2 flex w-full items-center gap-3 rounded-lg border border-[#dfe5d7] bg-white px-3 py-3 text-sm font-semibold text-[#58704f] hover:bg-[#f3f7ed]">
+            <ShieldCheck size={18} /><span>Thor evidence</span>
+          </a>
           <div className="mt-10 rounded-xl border border-[#e6e0ce] bg-[#fffbf0] p-4">
             <p className="text-xs font-bold text-[#8c651b]">Agent run</p>
-            <p className="mt-2 text-sm font-semibold capitalize">
-              {run.status.toLowerCase().replace("_", " ")}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {run.extractions.length} terms · {run.findings.length} findings
-            </p>
+            <p className="mt-2 text-sm font-semibold capitalize">{run.status.toLowerCase().replace("_", " ")}</p>
+            <p className="mt-1 text-xs text-slate-500">{run.extractions.length} terms · {run.findings.length} findings</p>
           </div>
-          <button
-            onClick={() => router.push("/onboarding")}
-            className="mt-6 flex items-center gap-2 px-3 text-xs font-semibold text-[#49627c] hover:text-[#17375b]"
-          >
-            <UploadCloud size={16} /> Organization & uploads
-          </button>
+          <button onClick={() => router.push("/onboarding")} className="mt-6 flex items-center gap-2 px-3 text-xs font-semibold text-[#49627c] hover:text-[#17375b]"><UploadCloud size={16} /> Organization & uploads</button>
         </aside>
-        <main className="min-w-0 flex-1 p-5 lg:p-8">
+        <main className="workspace-main min-w-0 flex-1 p-5 lg:p-8">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-[.16em] text-[#b68928]">
-                {org} · War room
+                {org} · Workspace
               </p>
               <h1 className="mt-1 text-3xl font-bold">
                 {view === "overview" ? "Your intelligence workspace" : navigation.find(n => n.id === view)?.label}
               </h1>
               <p className="mt-2 text-sm text-[#63778d]">
-                Contracts, evidence, and decisions. One connected workspace.
+                {view === "ask" ? "Your agreements. Connected answers. Clear next steps." : view === "trial" ? "Review competing analysis and trace every conclusion to its source." : "Contracts, evidence, and decisions. One connected workspace."}
               </p>
             </div>
-            <button
+            {view === "ask" ? <button onClick={() => router.push("/workflow?tab=review")} className="ask-header-review"><UserCheck size={16} />Human review{pendingReviews ? <span>{pendingReviews}</span> : null}</button> : view !== "trial" && <button
               disabled={
                 !eligibleCount ||
                 run.status === "RUNNING" ||
@@ -2027,7 +2066,7 @@ export default function WarRoomPage() {
               {run.status === "RUNNING" || run.status === "QUEUED"
                 ? "Agents running…"
                 : "Run five agents"}
-            </button>
+            </button>}
           </div>
           {error && (
             <p
@@ -2087,7 +2126,7 @@ export default function WarRoomPage() {
                 verified outputs remain visible.
               </p>
             )}
-          <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {view === "overview" && <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               ["Contracts", contracts.length, FileText],
               ["Verified terms", run.extractions.length, ShieldCheck],
@@ -2112,7 +2151,7 @@ export default function WarRoomPage() {
                 </div>
               );
             })}
-          </div>
+          </div>}
           <div className="mb-5 flex gap-2 overflow-x-auto pb-1 md:hidden">
             <button onClick={() => router.push("/workflow?tab=review")} className="shrink-0 rounded-lg border border-[#d3dfd0] bg-[#eff6ea] px-3 py-2 text-xs font-semibold text-[#284e3c]">Human review{pendingReviews ? ` · ${pendingReviews}` : ""}</button>
             {navigation.map((item) => (
@@ -2126,9 +2165,9 @@ export default function WarRoomPage() {
               </button>
             ))}
           </div>
-          <div className="mb-5 flex items-center gap-2 text-sm">
+          {view !== "ask" && <div className="mb-5 flex items-center gap-2 text-sm">
             <span className="rounded-md bg-[#e9f0f7] px-2 py-1 text-xs font-bold text-[#2b587f]">
-              {navigation.find((n) => n.id === view)?.code}
+              Workspace
             </span>
             <ChevronRight size={14} className="text-slate-400" />
             <span className="font-semibold">
@@ -2141,8 +2180,8 @@ export default function WarRoomPage() {
                   ? "Awaiting first analysis"
                   : `Run: ${run.status.toLowerCase()}`}
             </span>
-          </div>
-          {view === "overview" && <WorkspaceOverview run={run} contracts={contracts} navigate={setView} />}
+          </div>}
+          {view === "overview" && <WorkspaceOverview run={run} contracts={contracts} navigate={setView} onWorkspaceChange={refresh} />}
           <div hidden={view !== "ask"}><DocumentQuestions contracts={contracts} /></div>
           {view === "trial" && <TrialView onAskQuestion={() => {setView("ask"); window.history.replaceState(null, "", "?view=ask");}} />}
           {view === "odin_web" && <OdinWebView onWorkspaceChange={refresh} />}

@@ -25,12 +25,12 @@ interface ReviewData { run_id: string; status: string; questions: ReviewQuestion
 
 /* ── pipeline config ────────────────────────────────────────────────────── */
 const PIPELINE: PipelineStep[] = [
-  { id: "odin",     name: "ODIN",     role: "Orchestrator — ingests contracts, dispatches all agents",      icon: Zap,         color: "#d4a017", glow: "rgba(212,160,23,0.35)" },
-  { id: "thor",     name: "Thor",     role: "Extractor — finds every obligation, date & clause with quotes", icon: FileQuestion, color: "#3a75b0", glow: "rgba(58,117,176,0.35)" },
-  { id: "loki",     name: "Loki",     role: "Devil's Advocate — surfaces adversarial flaws & risks",         icon: Swords,       color: "#c94d56", glow: "rgba(201,77,86,0.35)"  },
-  { id: "heimdall", name: "Heimdall", role: "Verifier — checks every Loki claim against operational events", icon: ShieldCheck,  color: "#1e7a5c", glow: "rgba(30,122,92,0.35)"  },
-  { id: "tyr",      name: "Tyr",      role: "Arbiter — rules upheld/rejected, drafts notices for humans",    icon: UserCheck,    color: "#7c4db8", glow: "rgba(124,77,184,0.35)" },
-  { id: "norns",    name: "Norns",    role: "Forecasters — worst-case scenario & timeline projections",       icon: Clock3,       color: "#b87340", glow: "rgba(184,115,64,0.35)" },
+  { id: "odin",     name: "ODIN",     role: "Coordinates the contract review and sends work to each agent.",      icon: Zap,         color: "#947126", glow: "rgba(148,113,38,0.12)" },
+  { id: "thor",     name: "Thor",     role: "Finds clauses, dates, obligations, and exact source passages.", icon: FileQuestion, color: "#55744b", glow: "rgba(85,116,75,0.12)" },
+  { id: "loki",     name: "Loki",     role: "Challenges the initial findings and surfaces possible risks.",         icon: Swords,       color: "#9a6657", glow: "rgba(154,102,87,0.12)" },
+  { id: "heimdall", name: "Heimdall", role: "Checks claims against records and operational events.", icon: ShieldCheck,  color: "#54765c", glow: "rgba(84,118,92,0.12)" },
+  { id: "tyr",      name: "Tyr",      role: "Records a ruling and prepares any draft for human review.",    icon: UserCheck,    color: "#6a7655", glow: "rgba(106,118,85,0.12)" },
+  { id: "norns",    name: "Norns",    role: "Projects upcoming dates and possible outcomes.",       icon: Clock3,       color: "#92774f", glow: "rgba(146,119,79,0.12)" },
 ];
 
 /* ── derive per-agent status from live run ─────────────────────────────── */
@@ -62,7 +62,7 @@ function StatusDot({ status }: { status: StepStatus }) {
 }
 function Pill({ text, color }: { text: string; color: string }) {
   return (
-    <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: color }}>
+    <span className="workflow-pill rounded-full border px-2 py-0.5 text-[10px] font-bold" style={{ background: `${color}14`, borderColor: `${color}40`, color }}>
       {text}
     </span>
   );
@@ -134,23 +134,23 @@ export default function WorkflowPage() {
   }
 
   if (loading) return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0a1628]">
-      <Loader2 className="animate-spin text-[#3a75b0]" size={40} />
+    <div className="workflow-page flex min-h-screen items-center justify-center bg-[#f5f6f0]">
+      <Loader2 className="animate-spin text-[#55744b]" size={32} />
     </div>
   );
 
   const pending = review?.pending ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#0a1628] font-sans text-white">
+    <div className="workflow-page min-h-screen bg-[#f5f6f0] font-sans text-[#304735]">
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-white/10 bg-[#0a1628]/90 px-6 py-4 backdrop-blur">
+      <header className="workflow-header sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-white/10 bg-[#0a1628]/90 px-6 py-4 backdrop-blur">
         <div className="flex items-center gap-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#17375b]">
             <Zap size={17} className="text-[#d4a017]" />
           </div>
-          <span className="text-base font-bold tracking-tight">ODIN · Agent Workflow</span>
+          <div><span className="text-base font-bold tracking-tight">ODIN workspace</span><p className="text-xs text-slate-400">Evidence, analysis, and human decisions</p></div>
         </div>
         <div className="flex items-center gap-2">
           {pending > 0 && (
@@ -162,50 +162,52 @@ export default function WorkflowPage() {
             className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5">
             <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Refresh
           </button>
-          <button onClick={() => router.push("/war-room")}
-            className="rounded-lg bg-[#17375b] px-3 py-1.5 text-xs font-semibold hover:bg-[#1f4a7a]">
-            War Room →
-          </button>
+          <a href="/war-room?view=trial" className="workflow-home-link">
+            Workspace
+          </a>
+          <a href="/thor/" className="workflow-home-link">
+            Thor evidence
+          </a>
           <button onClick={async () => { await odinApi.logout(); router.replace("/login"); }}
             className="text-slate-500 hover:text-white"><LogOut size={17} /></button>
         </div>
       </header>
 
       {/* ── Workflow Sub-Header Tabs ──────────────────────────────────── */}
-      <div className="border-b border-white/10 bg-[#0d1c33] px-6 py-2.5">
+      <div className="workflow-tabs border-b border-white/10 bg-[#0d1c33] px-6 py-2.5">
         <div className="mx-auto flex max-w-5xl items-center gap-2">
           <button
             onClick={() => setActiveWorkflowTab("trial")}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+            className={`workflow-tab flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
               activeWorkflowTab === "trial"
                 ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/25"
                 : "text-slate-400 hover:text-white hover:bg-white/5"
             }`}
           >
             <Swords size={14} />
-            <span>Trial Chamber (FR7.2)</span>
+            <span>Agent trial</span>
           </button>
           <button
             onClick={() => setActiveWorkflowTab("pipeline")}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+            className={`workflow-tab flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
               activeWorkflowTab === "pipeline"
                 ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/25"
                 : "text-slate-400 hover:text-white hover:bg-white/5"
             }`}
           >
             <Zap size={14} />
-            <span>Agent Pipeline Flow (FR5.1)</span>
+            <span>How the agents work</span>
           </button>
           <button
             onClick={() => setActiveWorkflowTab("review")}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+            className={`workflow-tab flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
               activeWorkflowTab === "review"
                 ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/25"
                 : "text-slate-400 hover:text-white hover:bg-white/5"
             }`}
           >
             <UserCheck size={14} />
-            <span>Human Review Q&A</span>
+            <span>Human review</span>
             {pending > 0 && (
               <span className="rounded-full bg-red-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
                 {pending}
@@ -215,13 +217,17 @@ export default function WorkflowPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-5xl space-y-12 px-4 py-10">
+      <div className="workflow-content mx-auto max-w-5xl space-y-8 px-4 py-8">
+        <div className="workflow-explainer">
+          <div><p className="workflow-eyebrow">HOW THESE TOOLS FIT TOGETHER</p><p>Thor scans the local document pack and shows facts with PDF proof. Agent trial compares higher and lower exposure cases. Human review records your decision against the latest ODIN run.</p></div>
+          <div className="workflow-shortcuts"><a href="/war-room?view=trial">Open agent trial <span>→</span></a><a href="/workflow?tab=review">Review findings <span>→</span></a><a href="/thor/">Inspect Thor evidence <span>→</span></a></div>
+        </div>
         {reviewError && <p role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">{reviewError}</p>}
         {activeWorkflowTab === "trial" && <TrialView />}
 
         {activeWorkflowTab === "pipeline" && (
-          <section>
-            <h2 className="mb-6 text-xl font-bold">Agent Pipeline</h2>
+          <section className="pipeline-section">
+            <h2 className="mb-2 text-xl font-bold">What each step does</h2><p className="mb-6 text-sm text-slate-500">The latest run’s status and output counts appear as each agent finishes.</p>
 
           <div className="flex flex-col items-center">
             {PIPELINE.map((step, i) => {
@@ -230,12 +236,10 @@ export default function WorkflowPage() {
               return (
                 <div key={step.id} className="flex w-full max-w-2xl flex-col items-center">
                   {/* card */}
-                  <div className="flex w-full items-center gap-4 rounded-2xl border px-5 py-4 transition-all duration-300"
+                  <div className={`pipeline-card flex w-full items-center gap-4 rounded-2xl border px-5 py-4 transition-all duration-300 ${st === "running" ? "is-running" : ""}`}
                     style={{
-                      borderColor: st === "idle" ? "rgba(255,255,255,0.07)" : step.color,
-                      background: st === "running"
-                        ? `linear-gradient(135deg,rgba(10,22,40,0.97),rgba(10,22,40,0.85))`
-                        : "rgba(255,255,255,0.04)",
+                      borderColor: st === "idle" ? "#e0e6db" : step.color,
+                      background: st === "running" ? "#f5f8ef" : "#fff",
                       boxShadow: st === "running" ? `0 0 28px ${step.glow}` : "none",
                     }}>
                     {/* icon */}
@@ -282,7 +286,7 @@ export default function WorkflowPage() {
                   {/* connector */}
                   {i < PIPELINE.length - 1 && (
                     <div className="flex flex-col items-center py-0.5">
-                      <div className="h-5 w-px bg-white/10" />
+                      <div className="pipeline-connector h-5 w-px bg-white/10" />
                       <ArrowDown size={13} className="text-slate-700" />
                     </div>
                   )}
@@ -312,23 +316,24 @@ export default function WorkflowPage() {
 
         {/* ── Human Review ─────────────────────────────────────────────── */}
         {activeWorkflowTab === "review" && review && review.questions.length > 0 && (
-          <section>
+          <section className="review-section">
             <div className="mb-6">
               <h2 className="flex items-center gap-2 text-xl font-bold">
                 <MessageSquare size={20} className="text-[#7c4db8]" />
                 Human Review
               </h2>
               <p className="mt-1 text-sm text-slate-400">
-                Tyr flagged {review.questions.length} finding{review.questions.length !== 1 ? "s" : ""} for your input.
+                {review.questions.length} finding{review.questions.length !== 1 ? "s" : ""} {review.questions.length === 1 ? "is" : "are"} ready for your decision.
                 {pending > 0 && <span className="ml-1 font-semibold text-amber-400">{pending} pending.</span>}
               </p>
+              <p className="mt-2 text-xs text-slate-500">Open a finding to inspect its reasoning and source citations, then approve, reject, or escalate it.</p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               {review.questions.map(q => (
                 <button key={q.id}
                   onClick={() => { setReviewError(""); setModal(q); setAnswer(q.answer ?? ""); setDecision(q.decision === "Reject" || q.decision === "Escalate" ? q.decision : "Approve"); }}
-                  className={`rounded-2xl border p-4 text-left transition-all hover:scale-[1.01] ${
+                  className={`review-finding-card rounded-2xl border p-4 text-left transition-all ${
                     q.answered ? "border-emerald-500/25 bg-emerald-500/5" : "border-amber-500/35 bg-amber-500/5"}`}>
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
@@ -340,11 +345,11 @@ export default function WorkflowPage() {
                       : <TriangleAlert size={17} className="mt-0.5 flex-shrink-0 text-amber-400" />}
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Pill text={q.outcome === "upheld" ? "Upheld" : "Needs Review"}
-                      color={q.outcome === "upheld" ? "#1e7a5c" : "#7c4db8"} />
+                    <Pill text={q.outcome === "upheld" ? "Upheld" : "Needs review"}
+                      color={q.outcome === "upheld" ? "#55744b" : "#947126"} />
                     {q.answered && q.decision && (
                       <Pill text={q.decision}
-                        color={q.decision === "Approve" ? "#1e7a5c" : q.decision === "Reject" ? "#c94d56" : "#b87340"} />
+                        color={q.decision === "Approve" ? "#55744b" : q.decision === "Reject" ? "#a85c4b" : "#947126"} />
                     )}
                     <span className="ml-auto text-[10px] text-slate-500">{q.citations.length} citation{q.citations.length !== 1 ? "s" : ""}</span>
                   </div>
@@ -367,7 +372,7 @@ export default function WorkflowPage() {
       {/* ── Review Modal ─────────────────────────────────────────────────── */}
       {modal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" role="presentation">
-          <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-white/10 bg-[#0f1e31] shadow-2xl">
+          <div className="workflow-review-modal flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-white/10 bg-[#0f1e31] shadow-2xl">
             {/* head */}
             <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
               <div className="flex items-center gap-2">
@@ -434,6 +439,7 @@ export default function WorkflowPage() {
                     </button>
                   ))}
                 </div>
+                <p className="mt-2 text-xs text-slate-500">Your choice is recorded with your reasoning. It does not send a customer notice.</p>
               </div>
               {/* reasoning */}
               <div>

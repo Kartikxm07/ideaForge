@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { AgentMemoryMap } from "./AgentMemoryMap";
 import { ChunksExplorerView } from "./ChunksExplorerView";
+import { DocumentQuestions } from "./DocumentQuestions";
 
 interface ContractItem {
   id: string;
@@ -72,7 +73,11 @@ export function OdinWebView({ onWorkspaceChange }: { onWorkspaceChange?: () => v
   const [agentResult, setAgentResult] = useState<string | null>(null);
 
   // Active sub-view
-  const [activeTab, setActiveTab] = useState<"contracts" | "chunks" | "memory_map" | "council">("contracts");
+  const [activeTab, setActiveTab] = useState<"contracts" | "chunks" | "memory_map" | "council" | "questions">("contracts");
+  const [questionDocumentKey, setQuestionDocumentKey] = useState<string | null>(null);
+  const [questionTrigger, setQuestionTrigger] = useState<string | undefined>();
+  const [questionRequestId, setQuestionRequestId] = useState(0);
+  const [questionEventIds, setQuestionEventIds] = useState<string[]>([]);
 
   // Fetch contracts
   const fetchContracts = useCallback(async () => {
@@ -157,7 +162,24 @@ export function OdinWebView({ onWorkspaceChange }: { onWorkspaceChange?: () => v
       }
 
       const result = await res.json();
-      setUploadSuccess(`Successfully ingested "${result.title || file.name}" ${result.pages ? ` · ${result.pages} page${result.pages === 1 ? "" : "s"}` : ""}.`);
+      if (result.kind === "contract" && result.document_key) {
+        setQuestionDocumentKey(result.document_key);
+        setQuestionEventIds([]);
+        setQuestionTrigger(`Summarize the key obligations, deadlines, and risks in ${result.title || file.name}. Cite relevant sections.`);
+        setQuestionRequestId(Date.now());
+        setActiveTab("questions");
+        setUploadSuccess(`Ingested "${result.title || file.name}"${result.pages ? ` · ${result.pages} pages` : ""}. Document questions and agent review are starting.`);
+      } else if (result.kind === "events") {
+        const ids: string[] = Array.isArray(result.event_ids) ? result.event_ids : [];
+        setQuestionDocumentKey(null);
+        setQuestionEventIds(ids);
+        setQuestionTrigger(`Review the newly uploaded operational records${ids.length ? ` (${ids.join(", ")})` : ""}. Summarize the events and explain any supported impact on the uploaded contracts, citing record IDs and contract sections.`);
+        setQuestionRequestId(Date.now());
+        setActiveTab("questions");
+        setUploadSuccess(`Imported ${result.created ?? 0} operational record${result.created === 1 ? "" : "s"}; ${result.quarantined ?? 0} invalid line(s) quarantined. Document questions and available agent review are starting.`);
+      } else {
+        setUploadSuccess(`Successfully ingested "${result.title || file.name}".`);
+      }
       fetchContracts();
       onWorkspaceChange?.();
     } catch (err: any) {
@@ -229,7 +251,7 @@ export function OdinWebView({ onWorkspaceChange }: { onWorkspaceChange?: () => v
             type="file"
             ref={fileInputRef}
             onChange={handleFileUpload}
-            accept=".pdf,.txt,.png,.jpg,.jpeg,.webp"
+            accept=".pdf,.txt,.jsonl,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp"
             className="hidden"
           />
           <button
@@ -261,8 +283,8 @@ export function OdinWebView({ onWorkspaceChange }: { onWorkspaceChange?: () => v
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-[#17375B]">{uploading ? `Reading ${uploadName}` : "Digital documents and scanned pages, in one place."}</h2>
-          <p className="text-xs text-slate-600 mt-1 leading-relaxed">{uploading ? "Extracting text and checking scanned pages. Large scans and the first OCR run may take longer." : "Selectable text is read directly. Pages with little text get a local OCR pass when an OCR engine is installed."}</p>
-          <p className="text-xs text-slate-500 mt-2">PDF, TXT, PNG, JPG or WebP · Up to 12 MB</p>
+          <p className="text-xs text-slate-600 mt-1 leading-relaxed">{uploading ? "Extracting selectable text and trying local OCR on scanned pages. A scan will report an error if OCR model weights are unavailable." : "Selectable text is read directly. Scanned pages need EasyOCR model weights or a working Tesseract installation."}</p>
+          <p className="text-xs text-slate-500 mt-2">PDF, TXT, JSONL, PNG, JPG, TIFF or WebP · Up to 12 MB</p>
         </div>
         {uploading && <RefreshCw className="w-5 h-5 animate-spin motion-reduce:animate-none text-[#17375B] shrink-0" aria-hidden="true" />}
       </div>
@@ -303,8 +325,8 @@ export function OdinWebView({ onWorkspaceChange }: { onWorkspaceChange?: () => v
 
         <div className="bg-white border border-[#E8E1D5] rounded-xl p-4 shadow-xs">
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">OCR Engine</span>
-          <div className="text-2xl font-bold text-emerald-700 mt-1">Digital + OCR</div>
-          <span className="text-[11px] text-emerald-600 font-mono">Automatic scanned-page fallback</span>
+          <div className="text-xl font-bold text-amber-700 mt-1">OCR model needed</div>
+          <span className="text-[11px] text-amber-700 font-mono">Selectable PDF text works; scanned pages need local weights</span>
         </div>
 
         <div className="bg-white border border-[#E8E1D5] rounded-xl p-4 shadow-xs">
@@ -368,6 +390,12 @@ export function OdinWebView({ onWorkspaceChange }: { onWorkspaceChange?: () => v
         >
           <Zap className="w-3.5 h-3.5" />
           Council Dispatch
+        </button>
+        <button
+          onClick={() => setActiveTab("questions")}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 ${activeTab === "questions" ? "bg-[#17375B] text-white" : "text-slate-600 hover:text-slate-900 hover:bg-white"}`}
+        >
+          <FileSearch className="w-3.5 h-3.5" /> Document questions
         </button>
       </div>
 
@@ -595,6 +623,16 @@ export function OdinWebView({ onWorkspaceChange }: { onWorkspaceChange?: () => v
 
       {/* TAB 4: SHARED MEMORY MAP */}
       {activeTab === "memory_map" && <AgentMemoryMap />}
+
+      {activeTab === "questions" && <DocumentQuestions
+        contracts={contracts}
+        documentKey={questionDocumentKey}
+        initialQuestion={questionTrigger}
+        autoRunId={questionRequestId}
+        onRunAgents={(key) => void handleRunAgents([key])}
+        onWorkspaceChange={onWorkspaceChange}
+        eventIds={questionEventIds}
+      />}
     </div>
   );
 }

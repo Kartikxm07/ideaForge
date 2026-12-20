@@ -40,6 +40,7 @@ import {
   type WorldFeedItem,
 } from "@/lib/odin-api";
 import { RagVaultPanel } from "@/components/views/RagVaultPanel";
+import { AgentActivityFeed } from "@/components/views/AgentActivityFeed";
 
 export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
   const [trial, setTrial] = useState<TrialResult | null>(null);
@@ -65,17 +66,17 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
   // Preset question chips
   const presets = [
     {
-      label: "StratoNode Outage & Customer SLA Default",
+      label: "StratoNode outage and customer credits",
       q: "What is our commercial exposure from StratoNode cloud outage and customer SLA liquidated damages as of Nov 15, 2026?",
       d: "2026-11-15",
     },
     {
-      label: "Full Commercial Portfolio & Liquidated Damages",
+      label: "Portfolio exposure overview",
       q: "What is our commercial exposure across enterprise contracts and infrastructure outages as of Nov 15, 2026?",
       d: "2026-11-15",
     },
     {
-      label: "Pixelwright Contractor IP Warranty Compliance",
+      label: "Contractor IP warranty review",
       q: "Evaluate intellectual property clean-room warranty compliance and indemnity exposure regarding contractor Pixelwright heuristics as of Jan 15, 2027.",
       d: "2027-01-15",
     },
@@ -164,30 +165,27 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
   const exposureTable = trial?.exposure_table || [];
 
   return (
-    <div className="space-y-6">
+    <div className="trial-view space-y-6">
       {/* ── FR7.1: Question Box & Case Parameters ────────────────────────── */}
-      <div className="rounded-2xl border border-amber-500/30 bg-slate-950/80 p-6 space-y-5 shadow-2xl shadow-amber-500/5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="trial-composer space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30">
               <Scale className="w-5 h-5 text-slate-950 font-bold" />
             </div>
             <div>
               <h2 className="font-orbitron font-bold text-lg text-white tracking-wide flex items-center gap-2">
-                ODIN COUNCIL TRIAL CHAMBER
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                  FR1–FR8 COMPLIANT
-                </span>
+                Agent trial
               </h2>
-              <p className="text-xs text-slate-400 font-rajdhani uppercase tracking-wider">
-                Autonomous Trial: Heimdall Gatekeeper → Thor & Loki Debate → Odin Judicial Rulings
+              <p className="text-sm text-slate-400 font-rajdhani">
+                Compare agent reasoning, review evidence, and reach a sourced decision.
               </p>
             </div>
           </div>
 
           {/* Quick preset chips */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-mono text-slate-400">Presets:</span>
+            <span className="text-[11px] font-mono text-slate-400">Example questions</span>
             {presets.map((p, i) => (
               <button
                 key={i}
@@ -207,7 +205,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
           <div className="md:col-span-9 space-y-1.5">
             <label className="text-xs font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <span>User Investigation Question (FR1.1 / FR7.1)</span>
+              <span>Your question</span>
             </label>
             <textarea
               value={question}
@@ -221,7 +219,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
           <div className="md:col-span-3 space-y-1.5">
             <label className="text-xs font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-amber-400" />
-              <span>As-Of Date (FR1.1)</span>
+              <span>Review date</span>
             </label>
             <input
               type="date"
@@ -242,7 +240,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
               ) : (
                 <>
                   <Play className="w-4 h-4" />
-                  <span>Launch Trial (FR5)</span>
+                  <span>Run agent trial</span>
                 </>
               )}
             </button>
@@ -256,11 +254,11 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
                 <span className="font-orbitron font-bold text-[11px] text-cyan-300 uppercase tracking-wider">
-                  Live World News & Operational Event Feed (FR7.1)
+                  Recent updates
                 </span>
               </div>
               <span className="font-mono text-[10px] text-slate-400">
-                Replaying {trial.news_feed.length} World intelligence articles & logs
+                  {trial.news_feed.length} records
               </span>
             </div>
 
@@ -306,7 +304,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             }`}
           >
             <Swords className="w-4 h-4" />
-            <span>FR7.2 Trial View (Thor vs Loki)</span>
+            <span>Agent comparison</span>
           </button>
 
           <button
@@ -318,7 +316,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             }`}
           >
             <TrendingUp className="w-4 h-4" />
-            <span>FR7.3 Exposure Table</span>
+            <span>Exposure</span>
           </button>
 
           <button
@@ -330,7 +328,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            <span>FR8 Final Briefing</span>
+            <span>Decision briefing</span>
           </button>
 
           <button
@@ -342,7 +340,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             }`}
           >
             <Layers className="w-4 h-4" />
-            <span>FR6 Agent Memories</span>
+            <span>Agent notes</span>
           </button>
 
           <button
@@ -354,14 +352,14 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             }`}
           >
             <Database className="w-4 h-4" />
-            <span>RAG Vault</span>
+            <span>Evidence library</span>
           </button>
         </div>
 
         {/* Multi-Run Selector (FR5.4) */}
         {trial?.runs && trial.runs.length > 1 && (
           <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-lg p-1 text-xs font-mono">
-            <span className="text-slate-400 px-2 text-[11px]">Trial Run:</span>
+            <span className="text-slate-400 px-2 text-[11px]">Version</span>
             {trial.runs.map((r, idx) => (
               <button
                 key={idx}
@@ -372,7 +370,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                Run {r.run_number} {idx === 1 ? "(Drop 2 New Evidence)" : "(Initial Search)"}
+                Run {r.run_number} {idx === 1 ? "· updated evidence" : "· initial"}
               </button>
             ))}
           </div>
@@ -389,10 +387,10 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-orbitron font-bold text-xs text-emerald-300">
-                  HEIMDALL GATEKEEPER (CASE FILE {caseFile.case_id})
+                  Case review · {caseFile.case_id}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 border border-emerald-600 text-emerald-300 font-bold">
-                  {caseFile.verified ? "EVENT VERIFIED IN WORLD" : "UNVERIFIED"}
+                  {caseFile.verified ? "Evidence checked" : "Needs verification"}
                 </span>
               </div>
               <p className="text-xs text-slate-300 font-mono mt-0.5">{caseFile.verification_notes}</p>
@@ -424,7 +422,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
           <div className="space-y-1 text-xs font-mono">
             <div className="flex items-center gap-2">
               <span className="font-orbitron font-bold text-xs uppercase tracking-wider text-white">
-                ODIN SUFFICIENCY CHECK (RUN {currentRun.run_number})
+                Evidence coverage · Run {currentRun.run_number}
               </span>
               <span className="text-[10px] px-2 py-0.5 rounded bg-slate-900 border border-slate-700 font-bold">
                 {currentRun.sufficiency.decision}
@@ -449,7 +447,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
           <div className="p-3.5 rounded-xl border border-slate-800 bg-slate-950/60 flex items-center justify-between">
             <span className="font-orbitron font-bold text-xs uppercase tracking-wider text-slate-200 flex items-center gap-2">
               <Swords className="w-4 h-4 text-amber-400" />
-              TRIAL ROUND 1: SIMULTANEOUS ADVERSARIAL CLAIMS (FR5.2)
+              Competing assessments
             </span>
             <span className="font-mono text-xs text-slate-400">
               Thor (High Exposure) vs Loki (Limited Exposure)
@@ -457,25 +455,25 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
           </div>
 
           {/* Side-by-Side Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="trial-comparison grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Left: Thor – The Alarm (High Case) */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between p-3 rounded-xl border border-rose-500/40 bg-rose-950/20">
+            <div className="trial-agent-column trial-agent-thor space-y-4">
+              <div className="trial-agent-heading flex items-center justify-between p-3 rounded-xl border border-rose-500/40 bg-rose-950/20">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-rose-500/20 border border-rose-500/40 flex items-center justify-center">
                     <ShieldAlert className="w-4 h-4 text-rose-400" />
                   </div>
                   <div>
                     <h3 className="font-orbitron font-bold text-sm text-rose-300">
-                      THOR — THE ALARM (HIGH CASE)
+                      Thor · higher estimate
                     </h3>
                     <p className="text-[10px] text-slate-400 font-mono">
-                      Maximizing exposure estimate per country & sector (FR2.1 / FR2.2)
+                      Focuses on potential exposure by region and sector
                     </p>
                   </div>
                 </div>
                 <span className="text-xs font-mono font-bold text-rose-400">
-                  Total: $
+                  Total · $
                   {currentRun.round1.thor_claims
                     .reduce((sum, c) => sum + (c.estimate_high || 0), 0)
                     .toLocaleString()}
@@ -485,25 +483,25 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
               {currentRun.round1.thor_claims.map((claim) => (
                 <div
                   key={claim.id}
-                  className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-3 hover:border-rose-500/50 transition-all"
+                  className="trial-claim-card rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-3 hover:border-rose-500/50 transition-all"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-mono font-bold text-rose-400">
+                    <span className="trial-claim-meta text-xs font-mono font-bold text-rose-400">
                       {claim.id} · {claim.country} ({claim.sector})
                     </span>
-                    <span className="text-xs font-jetbrains font-bold text-rose-400 bg-rose-950/60 px-2.5 py-0.5 rounded border border-rose-800">
+                    <span className="trial-claim-amount text-xs font-jetbrains font-bold text-rose-400 bg-rose-950/60 px-2.5 py-0.5 rounded border border-rose-800">
                       High: ${claim.estimate_high?.toLocaleString()}
                     </span>
                   </div>
 
-                  <p className="text-xs font-mono text-slate-200 leading-relaxed">{claim.claim}</p>
+                  <p className="trial-claim-text text-xs font-mono text-slate-200 leading-relaxed">{claim.claim}</p>
 
                   {/* Quoted Document Citation */}
-                  <div className="p-3 rounded-lg border border-slate-800 bg-black/40 space-y-1.5 text-xs font-mono">
+                  <div className="trial-citation p-3 rounded-lg border border-slate-800 bg-black/40 space-y-1.5 text-xs font-mono">
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <button
                         onClick={() => openEvidence(claim.document_id, claim.clause_ref, claim.quote)}
-                        className="text-cyan-400 hover:underline flex items-center gap-1 font-bold"
+                        className="trial-citation-link text-cyan-400 hover:underline flex items-center gap-1 font-bold"
                       >
                         <FileText className="w-3 h-3" />
                         <span>
@@ -511,40 +509,40 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
                         </span>
                         <ExternalLink className="w-2.5 h-2.5 ml-0.5" />
                       </button>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
-                        {claim.type}
+                      <span className="trial-citation-type text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
+                        {claim.type.replace(/_/g, " ")}
                       </span>
                     </div>
-                    <blockquote className="border-l-2 border-amber-500 pl-2.5 italic text-slate-300 text-[11px]">
+                    <blockquote className="trial-quote border-l-2 border-amber-500 pl-2.5 italic text-slate-300 text-[11px]">
                       "{claim.quote}"
                     </blockquote>
                   </div>
 
-                  <p className="text-[11px] text-slate-400 font-mono italic">
-                    Reasoning: {claim.rationale}
+                  <p className="trial-rationale text-[11px] text-slate-400 font-mono italic">
+                    {claim.rationale}
                   </p>
                 </div>
               ))}
             </div>
 
             {/* Right: Loki – The Trickster (Limited Case) */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between p-3 rounded-xl border border-purple-500/40 bg-purple-950/20">
+            <div className="trial-agent-column trial-agent-loki space-y-4">
+              <div className="trial-agent-heading flex items-center justify-between p-3 rounded-xl border border-purple-500/40 bg-purple-950/20">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-purple-500/20 border border-purple-500/40 flex items-center justify-center">
                     <ShieldCheck className="w-4 h-4 text-purple-400" />
                   </div>
                   <div>
                     <h3 className="font-orbitron font-bold text-sm text-purple-300">
-                      LOKI — THE TRICKSTER (LIMITED CASE)
+                      Loki · lower estimate
                     </h3>
                     <p className="text-[10px] text-slate-400 font-mono">
-                      Grounding minimal exposure liability with defenses (FR3.1 / FR3.2)
+                      Tests the estimate against available defenses
                     </p>
                   </div>
                 </div>
                 <span className="text-xs font-mono font-bold text-purple-400">
-                  Total: $
+                  Total · $
                   {currentRun.round1.loki_claims
                     .reduce((sum, c) => sum + (c.estimate_low || 0), 0)
                     .toLocaleString()}
@@ -554,25 +552,25 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
               {currentRun.round1.loki_claims.map((claim) => (
                 <div
                   key={claim.id}
-                  className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-3 hover:border-purple-500/50 transition-all"
+                  className="trial-claim-card rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-3 hover:border-purple-500/50 transition-all"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-mono font-bold text-purple-400">
+                    <span className="trial-claim-meta text-xs font-mono font-bold text-purple-400">
                       {claim.id} · {claim.country} ({claim.sector})
                     </span>
-                    <span className="text-xs font-jetbrains font-bold text-purple-400 bg-purple-950/60 px-2.5 py-0.5 rounded border border-purple-800">
+                    <span className="trial-claim-amount text-xs font-jetbrains font-bold text-purple-400 bg-purple-950/60 px-2.5 py-0.5 rounded border border-purple-800">
                       Low: ${claim.estimate_low?.toLocaleString()}
                     </span>
                   </div>
 
-                  <p className="text-xs font-mono text-slate-200 leading-relaxed">{claim.claim}</p>
+                  <p className="trial-claim-text text-xs font-mono text-slate-200 leading-relaxed">{claim.claim}</p>
 
                   {/* Quoted Document Citation */}
-                  <div className="p-3 rounded-lg border border-slate-800 bg-black/40 space-y-1.5 text-xs font-mono">
+                  <div className="trial-citation p-3 rounded-lg border border-slate-800 bg-black/40 space-y-1.5 text-xs font-mono">
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <button
                         onClick={() => openEvidence(claim.document_id, claim.clause_ref, claim.quote)}
-                        className="text-cyan-400 hover:underline flex items-center gap-1 font-bold"
+                        className="trial-citation-link text-cyan-400 hover:underline flex items-center gap-1 font-bold"
                       >
                         <FileText className="w-3 h-3" />
                         <span>
@@ -580,17 +578,17 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
                         </span>
                         <ExternalLink className="w-2.5 h-2.5 ml-0.5" />
                       </button>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
-                        {claim.type}
+                      <span className="trial-citation-type text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
+                        {claim.type.replace(/_/g, " ")}
                       </span>
                     </div>
-                    <blockquote className="border-l-2 border-purple-500 pl-2.5 italic text-slate-300 text-[11px]">
+                    <blockquote className="trial-quote border-l-2 border-purple-500 pl-2.5 italic text-slate-300 text-[11px]">
                       "{claim.quote}"
                     </blockquote>
                   </div>
 
-                  <p className="text-[11px] text-slate-400 font-mono italic">
-                    Reasoning: {claim.rationale}
+                  <p className="trial-rationale text-[11px] text-slate-400 font-mono italic">
+                    {claim.rationale}
                   </p>
                 </div>
               ))}
@@ -602,7 +600,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <span className="font-orbitron font-bold text-xs uppercase tracking-wider text-amber-300 flex items-center gap-2">
                 <Swords className="w-4 h-4 text-amber-400" />
-                TRIAL ROUND 2: MUTUAL ADVERSARIAL ATTACKS & DEFENCES (FR5.3)
+                Challenges and responses
               </span>
               <span className="text-[10px] font-mono text-slate-500">
                 Each side must attack at least one claim or concede
@@ -673,7 +671,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
                 </div>
                 <div>
                   <h3 className="font-orbitron font-bold text-sm text-white">
-                    ODIN ALLFATHER JUDICIAL RULINGS (FR4.1 / FR4.2)
+                    Findings and decisions
                   </h3>
                   <p className="text-[10px] font-mono text-slate-400">
                     Claims sorted into Established, Contested, and Conceded with Fact vs Inference tagging
@@ -775,7 +773,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="font-orbitron font-bold text-base text-white">
-                  PORTFOLIO EXPOSURE TABLE BY REGION & SECTOR (FR7.3)
+                  Portfolio exposure by region and sector
                 </h3>
                 <p className="text-xs text-slate-400 font-rajdhani">
                   Low range (Loki) vs High range (Thor) with Odin judicial established liability
@@ -866,7 +864,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             {/* FR8.1: Executive Summary */}
             <div className="p-5 rounded-xl border border-amber-500/30 bg-amber-950/10 space-y-2">
               <span className="font-orbitron font-bold text-xs text-amber-300 uppercase tracking-wider block">
-                EXECUTIVE SUMMARY (FR8.1)
+                Executive summary
               </span>
               <p className="text-sm font-mono text-slate-200 leading-relaxed">
                 {briefing.executive_summary}
@@ -919,7 +917,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/50 space-y-2">
                 <span className="font-orbitron font-bold text-xs text-white uppercase tracking-wider block">
-                  NEXT-QUARTER OUTLOOK (FR8.2)
+                  Next-quarter outlook
                 </span>
                 <p className="text-xs font-mono text-slate-300 leading-relaxed">
                   {briefing.next_quarter_outlook}
@@ -928,7 +926,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
 
               <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/50 space-y-2">
                 <span className="font-orbitron font-bold text-xs text-white uppercase tracking-wider block">
-                  ADJUDICATED ASSUMPTIONS (FR8.2)
+                  Assumptions
                 </span>
                 <ul className="list-disc list-inside space-y-1.5 text-xs font-mono text-slate-300">
                   {briefing.assumptions.map((assump, i) => (
@@ -941,7 +939,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             {/* FR8.3: Inline Citations & Source List */}
             <div className="space-y-3 pt-4 border-t border-slate-800">
               <span className="font-orbitron font-bold text-xs text-amber-300 uppercase tracking-wider block">
-                INLINE CITATIONS & WORLD REPOSITORY SOURCES (FR8.3)
+                Sources and citations
               </span>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -975,7 +973,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
           {Object.entries(trial.agent_memories).map(([agent, logs]) => (
             <div key={agent} className="hud-panel p-5 rounded-xl space-y-3 font-mono text-xs">
               <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <span className="font-bold text-white capitalize">{agent} Private Memory Log (FR6.1)</span>
+                <span className="font-bold text-white capitalize">{agent} notes</span>
                 <span className="text-[10px] text-slate-500">Persistent SQLite Store</span>
               </div>
               <div className="space-y-1.5 text-slate-300 text-[11px] max-h-48 overflow-y-auto">
@@ -996,7 +994,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
       )}
 
       {/* ── Live Agentic Communication Panel ─────────────────────────────── */}
-      <LiveAgentCommsPanel />
+      <AgentActivityFeed />
 
       {/* ── RAG Intelligence Q&A Panel ───────────────────────────────────── */}
       <RagAskPanel />
@@ -1006,8 +1004,8 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
 
       {/* ── FR7.4: Evidence Modal (Full Document View with Quote Highlight) ── */}
       {evidenceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="max-w-3xl w-full max-h-[85vh] rounded-2xl border border-cyan-500/40 bg-[#0a1220] shadow-2xl flex flex-col overflow-hidden">
+        <div className="trial-evidence-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="trial-evidence-panel max-w-3xl w-full max-h-[85vh] rounded-2xl border border-cyan-500/40 bg-[#0a1220] shadow-2xl flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/80">
               <div className="flex items-center gap-2">
@@ -1028,7 +1026,7 @@ export function TrialView({ onAskQuestion }: { onAskQuestion?: () => void }) {
             <div className="p-6 overflow-y-auto space-y-4 font-mono text-xs">
               <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/20 text-amber-200">
                 <span className="font-bold block text-[11px] uppercase tracking-wider mb-1">
-                  Exact Cited Quoted Evidence (FR7.4):
+                  Cited passage
                 </span>
                 <blockquote className="border-l-2 border-amber-400 pl-3 italic text-sm text-white">
                   "{evidenceModal.quote}"
@@ -1176,7 +1174,7 @@ function LiveAgentCommsPanel() {
 function RagAskPanel() {
   const [question, setQuestion] = React.useState("");
   const [sendEmail, setSendEmail] = React.useState(false);
-  const [recipient, setRecipient] = React.useState("atharvmanojshukla7@gmail.com");
+  const [recipient, setRecipient] = React.useState("shuklaatharv2005@gmail.com");
   const [loading, setLoading] = React.useState(false);
   const [result, setResult] = React.useState<any>(null);
   const [history, setHistory] = React.useState<any[]>([]);

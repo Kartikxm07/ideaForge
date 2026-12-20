@@ -22,6 +22,8 @@ import {
   ChevronDown
 } from "lucide-react";
 import type { OdinRun, OdinContract } from "@/lib/odin-api";
+import { odinApi } from "@/lib/odin-api";
+import { CouncilLiveDialogue } from "./CouncilLiveDialogue";
 
 // Built-in dataset records from odin_dev_pack/bundle/data
 const PACK_LEDGER_ITEMS = [
@@ -57,7 +59,30 @@ export interface LiveStreamItem {
   meta?: Record<string, any>;
 }
 
-export function LiveTimelineScroller({ run }: { run: OdinRun }) {
+function dateOrdinal(value: string): number {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+function ordinalDate(value: number): string {
+  return new Date(value * 86_400_000).toISOString().slice(0, 10);
+}
+
+const CASE_PARTIES: Record<string, string> = {
+  A1: "StratoNode Inc.", A2: "StratoNode Inc.", A3: "StratoNode Inc.",
+  B1: "Harbor Retail Group LLC", C1: "Vantage Logistics Corporation",
+  D1: "Pixelwright Design Studio LLC",
+};
+
+export function LiveTimelineScroller({
+  run,
+  asOfDate,
+  onItemsLoaded,
+}: {
+  run: OdinRun;
+  asOfDate: string;
+  onItemsLoaded: (items: LiveStreamItem[]) => void;
+}) {
   const [items, setItems] = useState<LiveStreamItem[]>([]);
   const [filter, setFilter] = useState<string>("all");
   const [selectedItem, setSelectedItem] = useState<LiveStreamItem | null>(null);
@@ -175,6 +200,7 @@ export function LiveTimelineScroller({ run }: { run: OdinRun }) {
         .sort((a, b) => a.date.localeCompare(b.date));
 
       setItems(allMerged);
+      onItemsLoaded(allMerged);
       if (allMerged.length > 0) {
         setActiveDateRange(`${allMerged[0].date} → ${allMerged[allMerged.length - 1].date}`);
       }
@@ -187,7 +213,11 @@ export function LiveTimelineScroller({ run }: { run: OdinRun }) {
 
   useEffect(() => {
     fetchLiveStream();
-  }, [run.id]);
+  }, [run.id, onItemsLoaded]);
+
+  useEffect(() => {
+    if (popupItem && asOfDate && popupItem.date > asOfDate) closePopup();
+  }, [asOfDate, popupItem, closePopup]);
 
   const handleScroll = () => {
     if (!scrollerRef.current) return;
@@ -216,13 +246,13 @@ export function LiveTimelineScroller({ run }: { run: OdinRun }) {
     scrollerRef.current.scrollBy({ left: offset, behavior: "smooth" });
   };
 
+  const throughDate = items.filter((item) => !asOfDate || item.date <= asOfDate);
   const filteredItems = () => {
-    if (filter === "all") return items;
-    if (filter === "event") return items.filter((i) => i.type === "event");
-    if (filter === "ledger") return items.filter((i) => i.type === "ledger");
-    if (filter === "holiday") return items.filter((i) => i.type === "holiday");
-    if (filter === "ruling") return items.filter((i) => i.type === "ruling");
-    return items;
+    if (filter === "event") return throughDate.filter((i) => i.type === "event");
+    if (filter === "ledger") return throughDate.filter((i) => i.type === "ledger");
+    if (filter === "holiday") return throughDate.filter((i) => i.type === "holiday");
+    if (filter === "ruling") return throughDate.filter((i) => i.type === "ruling");
+    return throughDate;
   };
 
   const visibleList = filteredItems();
@@ -249,7 +279,7 @@ export function LiveTimelineScroller({ run }: { run: OdinRun }) {
         {/* Live Controls */}
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
-            {activeDateRange}
+            {asOfDate ? `Through ${asOfDate}` : activeDateRange}
           </div>
           <button
             onClick={fetchLiveStream}
@@ -282,11 +312,11 @@ export function LiveTimelineScroller({ run }: { run: OdinRun }) {
       {/* Filter Chips Bar */}
       <div className="mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         {[
-          { key: "all", label: `All Updates (${items.length})` },
-          { key: "event", label: `⚡ Incidents & Comms (${items.filter((i) => i.type === "event").length})` },
-          { key: "ledger", label: `💳 AP/AR Ledger (${items.filter((i) => i.type === "ledger").length})` },
-          { key: "ruling", label: `⚖️ Council Rulings (${items.filter((i) => i.type === "ruling").length})` },
-          { key: "holiday", label: `📅 Calendar Holidays (${items.filter((i) => i.type === "holiday").length})` },
+          { key: "all", label: `All Updates (${throughDate.length}/${items.length})` },
+          { key: "event", label: `⚡ Incidents & Comms (${throughDate.filter((i) => i.type === "event").length})` },
+          { key: "ledger", label: `💳 AP/AR Ledger (${throughDate.filter((i) => i.type === "ledger").length})` },
+          { key: "ruling", label: `⚖️ Council Rulings (${throughDate.filter((i) => i.type === "ruling").length})` },
+          { key: "holiday", label: `📅 Calendar Holidays (${throughDate.filter((i) => i.type === "holiday").length})` },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -488,12 +518,81 @@ export function LiveTimelineScroller({ run }: { run: OdinRun }) {
   );
 }
 
-export function ObligationGraph({ run }: { run: OdinRun }) {
+export function ObligationGraph({ run, onWorkspaceChange }: { run: OdinRun; onWorkspaceChange?: () => void }) {
   const rows = [...run.timeline].filter(r => Number.isFinite(Date.parse(r.date))).sort((a,b) => a.date.localeCompare(b.date));
   const [selected, setSelected] = useState<string | null>(null);
+  const [streamItems, setStreamItems] = useState<LiveStreamItem[]>([]);
+  const [asOfDate, setAsOfDate] = useState("");
+  const [caseClockDates, setCaseClockDates] = useState<string[]>([]);
+  const [clockRunState, setClockRunState] = useState<"idle" | "starting" | "queued" | "error">("idle");
+  const [clockRunMessage, setClockRunMessage] = useState("");
   const chosen = rows.find(r => r.id === selected);
-  const start = rows.length ? Date.parse(rows[0].date) : 0;
-  const span = rows.length ? Math.max(86400000, Date.parse(rows[rows.length - 1].date) - start) : 1;
+  const allDates = [...rows.map((row) => row.date), ...streamItems.map((item) => item.date), ...(run.checkpoints ?? []), ...caseClockDates].filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date));
+  const minimumDate = allDates.length ? allDates.reduce((a, b) => a < b ? a : b) : "";
+  const maximumDate = allDates.length ? allDates.reduce((a, b) => a > b ? a : b) : "";
+  const minimumDay = minimumDate ? dateOrdinal(minimumDate) : 0;
+  const maximumDay = maximumDate ? dateOrdinal(maximumDate) : 0;
+  const chartStart = minimumDate ? Date.parse(`${minimumDate}T00:00:00Z`) : 0;
+  const chartSpan = minimumDate && maximumDate ? Math.max(86_400_000, Date.parse(`${maximumDate}T00:00:00Z`) - chartStart) : 1;
+  const xForDate = (date: string) => 220 + ((Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - chartStart) / chartSpan) * 570;
+  const selectedDay = asOfDate ? dateOrdinal(asOfDate) : maximumDay;
+  const elapsedRows = rows.filter((row) => !asOfDate || row.date.slice(0, 10) <= asOfDate);
+  const futureRows = rows.length - elapsedRows.length;
+  const eventCount = streamItems.filter((item) => item.type === "event" && (!asOfDate || item.date <= asOfDate)).length;
+  const storedScenario = [...(run.scenarios ?? [])].filter((scenario) => !asOfDate || scenario.clock_t <= asOfDate).sort((a, b) => a.clock_t.localeCompare(b.clock_t)).at(-1);
+  const caseKeys = run.document_keys ?? [];
+  const counterparties = [...new Set(caseKeys.map((key) => CASE_PARTIES[key]).filter(Boolean))];
+  const isSeedCase = caseKeys.some((key) => CASE_PARTIES[key]);
+  const caseDescription = isSeedCase
+    ? `Quillhub Inc. · ${counterparties.join(" · ")}`
+    : caseKeys.length ? `Documents in this run · ${caseKeys.join(", ")}` : "Company parties are not identified in this run";
+
+  useEffect(() => {
+    setStreamItems([]);
+    setAsOfDate("");
+  }, [run.id]);
+
+  useEffect(() => {
+    if (clockRunState === "queued" && (run.status === "COMPLETE" || run.status === "INCOMPLETE")) setClockRunState("idle");
+  }, [clockRunState, run.status]);
+
+  useEffect(() => {
+    if (!isSeedCase) return;
+    let cancelled = false;
+    void odinApi<{ start_date?: string; checkpoints: string[] }>("/workspace/case-clock")
+      .then((clock) => { if (!cancelled) setCaseClockDates(clock.checkpoints ?? []); })
+      .catch(() => { if (!cancelled) setCaseClockDates([]); });
+    return () => { cancelled = true; };
+  }, [isSeedCase]);
+
+  useEffect(() => {
+    if (!minimumDate || !maximumDate) return;
+    if (asOfDate && asOfDate >= minimumDate && asOfDate <= maximumDate) return;
+    const latestCheckpoint = [...(run.checkpoints ?? []), ...(run.scenarios ?? []).map((scenario) => scenario.clock_t)]
+      .filter((date) => date >= minimumDate && date <= maximumDate)
+      .sort()
+      .at(-1);
+    setAsOfDate(latestCheckpoint ?? maximumDate);
+  }, [minimumDate, maximumDate, run.checkpoints, run.scenarios, asOfDate]);
+
+  const updateStreamItems = useCallback((items: LiveStreamItem[]) => setStreamItems(items), []);
+  async function runCaseClock() {
+    if (!run.document_keys?.length || !caseClockDates.length || clockRunState === "starting" || clockRunState === "queued") return;
+    setClockRunState("starting");
+    setClockRunMessage("");
+    try {
+      const started = await odinApi<{ id?: string }>("/workspace/agents/run", {
+        method: "POST",
+        body: JSON.stringify({ document_keys: run.document_keys, checkpoints: caseClockDates }),
+      });
+      setClockRunMessage(`Timeline replay queued across ${caseClockDates.length} case checkpoints${started.id ? ` · run ${started.id.slice(0, 8)}` : ""}.`);
+      setClockRunState("queued");
+      onWorkspaceChange?.();
+    } catch (cause) {
+      setClockRunMessage(cause instanceof Error ? cause.message : "Could not start the checkpoint run");
+      setClockRunState("error");
+    }
+  }
   return (
     <section className="workspace-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -504,8 +603,49 @@ export function ObligationGraph({ run }: { run: OdinRun }) {
         <span className="workspace-tag">{rows.length} sourced milestones</span>
       </div>
       <p className="mt-2 text-sm text-slate-500">
-        Explore contract dates. Select a milestone to see the evidence behind it.
+        Follow the case from its source events to cited obligations. Select a milestone to inspect its evidence.
       </p>
+
+      <div className="mt-4 rounded-xl border border-[#dce5dc] bg-[#f7faf6] p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#39745b]">{isSeedCase ? "Company and counterparties in this case" : "Sources in this timeline run"}</p>
+            <p className="mt-1 text-sm font-semibold text-[#203c30]">{caseDescription}</p>
+            <p className="mt-1 text-xs leading-5 text-slate-600">{isSeedCase ? "Quillhub is the operating company in this seeded case. Harbor Retail and Vantage Logistics are customers; StratoNode is the cloud provider; Pixelwright is the contractor when those agreements are included." : "This run does not identify a company from its selected document keys. Open a cited milestone to inspect the source clause and document."}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-[#dbe5d9] bg-white px-3 py-1 text-[11px] text-slate-600">As of <strong className="text-[#203c30]">{asOfDate || "Loading dates…"}</strong></span>
+            {isSeedCase && caseClockDates.length > 1 && <button type="button" onClick={runCaseClock} disabled={clockRunState === "starting" || clockRunState === "queued" || !run.document_keys?.length} className="rounded-lg bg-[#26715b] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1f604c] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">{clockRunState === "starting" ? "Queueing replay…" : clockRunState === "queued" ? "Checkpoint run in progress" : "Run all case checkpoints"}</button>}
+          </div>
+        </div>
+
+        <label htmlFor="case-time-slider" className="mt-4 flex items-center justify-between gap-3 text-xs font-semibold text-[#203c30]">
+          <span>Move the case clock</span>
+          <span className="font-mono text-[11px] font-medium text-slate-500">{minimumDate || "—"} → {maximumDate || "—"}</span>
+        </label>
+        <input
+          id="case-time-slider"
+          type="range"
+          min={minimumDay}
+          max={Math.max(minimumDay + 1, maximumDay)}
+          step={1}
+          value={Math.min(maximumDay || minimumDay, Math.max(minimumDay, selectedDay))}
+          disabled={!minimumDate || minimumDay === maximumDay}
+          onChange={(event) => setAsOfDate(ordinalDate(Number(event.target.value)))}
+          className="mt-2 h-2 w-full cursor-pointer accent-[#26715b] disabled:cursor-not-allowed disabled:opacity-40"
+          aria-valuetext={asOfDate || undefined}
+        />
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div className="rounded-lg bg-white px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-slate-500">Cited milestones reached</p><p className="mt-0.5 text-sm font-semibold text-[#203c30]">{elapsedRows.length} <span className="font-normal text-slate-400">/ {rows.length}</span></p></div>
+          <div className="rounded-lg bg-white px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-slate-500">Recorded events by date</p><p className="mt-0.5 text-sm font-semibold text-[#203c30]">{eventCount}</p></div>
+          <div className="rounded-lg bg-white px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-slate-500">Norns scenario at/before date</p><p className="mt-0.5 text-sm font-semibold text-[#203c30]">{storedScenario ? storedScenario.clock_t : "No stored checkpoint"}</p></div>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-slate-600">
+          <strong className="text-[#203c30]">How the time cut works:</strong> moving the slider hides later events and marks later contract milestones as not yet reached. Heimdall counts recorded events up to each run checkpoint; Norns uses cited terms, ledger rows, and that checkpoint date to save a scenario. The slider shows the latest saved scenario at or before the selected date. Run all case checkpoints to build dated scenarios; moving the slider itself does not send a new model request.
+        </p>
+        {clockRunMessage && <p role={clockRunState === "error" ? "alert" : "status"} className={`mt-2 text-xs ${clockRunState === "error" ? "text-rose-700" : "text-[#39745b]"}`}>{clockRunMessage}</p>}
+        {storedScenario && <p className="mt-2 rounded-lg border border-[#dbe5d9] bg-white p-3 text-xs leading-5 text-slate-700"><strong>Stored Norns result · {storedScenario.clock_t}:</strong> {storedScenario.summary} <span className="text-slate-500">{storedScenario.limitation}</span></p>}
+      </div>
 
       {rows.length ? (
         <>
@@ -533,13 +673,15 @@ export function ObligationGraph({ run }: { run: OdinRun }) {
                     fontSize="10"
                     fill="#64746b"
                   >
-                    {new Date(start + t * span).toISOString().slice(0, 10)}
+                    {new Date(chartStart + t * chartSpan).toISOString().slice(0, 10)}
                   </text>
                 </g>
               ))}
+              {asOfDate && <line x1={xForDate(asOfDate)} x2={xForDate(asOfDate)} y1={25} y2={rows.length * 44 + 30} stroke="#bf8c3e" strokeWidth="2" strokeDasharray="5 4" />}
               {rows.map((r, i) => {
-                const x = 220 + ((Date.parse(r.date) - start) / span) * 570;
+                const x = xForDate(r.date);
                 const y = 50 + i * 44;
+                const elapsed = !asOfDate || r.date.slice(0, 10) <= asOfDate;
                 return (
                   <g key={r.id}>
                     <text x={0} y={y + 4} fill="#344c42" fontSize="11">
@@ -565,7 +707,8 @@ export function ObligationGraph({ run }: { run: OdinRun }) {
                         cx={x}
                         cy={y}
                         r={selected === r.id ? 8 : 6}
-                        fill={selected === r.id ? "#bf8c3e" : "#26715b"}
+                        fill={!elapsed ? "#cbd5d1" : selected === r.id ? "#bf8c3e" : "#26715b"}
+                        opacity={elapsed ? 1 : 0.62}
                       />
                     </g>
                   </g>
@@ -574,10 +717,16 @@ export function ObligationGraph({ run }: { run: OdinRun }) {
             </svg>
           </div>
 
+          <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-500" aria-label="Timeline legend">
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#26715b]" /> Milestone reached by cutoff</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-slate-300" /> Later milestone</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 border-l-2 border-dashed border-[#bf8c3e]" /> Selected as-of date</span>
+          </div>
+
           {chosen && (
             <div className="mt-3 rounded-xl bg-[#f0f5f1] p-4">
               <p className="text-xs font-semibold text-[#26715b]">
-                {chosen.date} · {chosen.document_key} · {chosen.citation.clause_ref}
+                {chosen.date} · {chosen.document_key} · {chosen.citation.clause_ref}{asOfDate && chosen.date.slice(0, 10) > asOfDate ? " · Future at selected date" : ""}
               </p>
               <p className="mt-2 text-sm font-medium">{chosen.description}</p>
               <blockquote className="mt-2 border-l-2 border-[#bf8c3e] pl-3 text-sm text-slate-600">
@@ -605,7 +754,7 @@ export function ObligationGraph({ run }: { run: OdinRun }) {
       )}
 
       {/* Live Horizontal Scroller Below the Obligation Graph */}
-      <LiveTimelineScroller run={run} />
+      <LiveTimelineScroller run={run} asOfDate={asOfDate} onItemsLoaded={updateStreamItems} />
     </section>
   );
 }
@@ -614,10 +763,12 @@ export function WorkspaceOverview({
   run,
   contracts,
   navigate,
+  onWorkspaceChange,
 }: {
   run: OdinRun;
   contracts: OdinContract[];
   navigate: (view: "odin_web" | "trial" | "time" | "ask" | "debate") => void;
+  onWorkspaceChange?: () => void;
 }) {
   return (
     <div className="space-y-6">
@@ -689,8 +840,10 @@ export function WorkspaceOverview({
         ))}
       </div>
 
+      <CouncilLiveDialogue run={run} />
+
       {/* Obligation Timeline and live horizontal scroller below it */}
-      <ObligationGraph run={run} />
+      <ObligationGraph run={run} onWorkspaceChange={onWorkspaceChange} />
 
       <section className="workspace-panel">
         <div className="flex items-center justify-between">
